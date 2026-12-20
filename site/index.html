@@ -826,7 +826,7 @@ function restore(text){try{const d=JSON.parse(text);if(!d||!Array.isArray(d.tx)|
 
 
 /* ---------- leitura de notificações e prints ---------- */
-let PEND=[];
+let PEND=[];const await0=f=>{f().catch(()=>{})};
 function parseNotif(raw){
  const text=String(raw||'').replace(/\s+/g,' ').trim();if(!text)return null;
  const am=[...text.matchAll(/(?:R\$|RS|BRL)\s?(-?\d{1,3}(?:\.\d{3})*(?:,\d{2})|-?\d+(?:,\d{2})?|-?\d+\.\d{2})/gi)];
@@ -866,7 +866,7 @@ function txFromParsed(p){const pay=matchPay(p);const onCard=pay.startsWith('c:')
  const base={kind:p.kind,desc:p.desc,amount:p.amount,date:p.date,catId:guessCat(p.desc,p.kind),accId:onCard?'':id,cardId:onCard?id:'',toId:'',paid:!onCard,tags:[],notes:'Lido da notificação'};
  if(onCard&&p.inst>1){const g=uid(),each=Math.floor(p.amount/p.inst*100)/100,inv0=invoiceFor(card(id),p.date);for(let i=0;i<p.inst;i++)D.tx.push({...base,id:uid(),amount:i===p.inst-1?r2(p.amount-each*(p.inst-1)):each,date:shiftD(p.date,i),groupId:g,inst:{n:i+1,t:p.inst},invoice:addM(inv0,i),tags:[]})}
  else{const t={...base,id:uid()};if(onCard)t.invoice=invoiceFor(card(id),p.date);D.tx.push(t)}}
-async function refreshPending(){if(!BW)return;try{const r=await BW.getPending();PEND=(r.items||[]).filter(x=>x&&x.text);
+async function refreshPending(){if(!BW)return;try{const r=await BW.getPending();await loadFilters();const low=FILT.words.map(w=>w.toLowerCase()).filter(Boolean);PEND=(r.items||[]).filter(x=>x&&x.text&&!FILT.ignored.includes(x.pkg)&&!low.some(w=>x.text.toLowerCase().includes(w)));
   if(D&&D.auto?.mode==='auto'){const ok=[],n0=PEND.length;for(const it of PEND){const p=parseNotif(it.text);if(p){txFromParsed(p);ok.push(it.id)}}if(ok.length){await BW.removePending({ids:ok});PEND=PEND.filter(x=>!ok.includes(x.id));save();toast(ok.length+(ok.length>1?' lançamentos adicionados':' lançamento adicionado')+' das notificações')}}
   render()}catch(e){}}
 async function removePend(ids){PEND=PEND.filter(x=>!ids.includes(x.id));if(BW)try{await BW.removePending({ids})}catch(e){}render()}
@@ -905,13 +905,23 @@ V.auto=()=>`<section class="card"><h2>Ler notificações do banco</h2><p class="
  <section class="card"><h2>O que fazer com o que for detectado</h2><div class="seg">${[['review','Revisar antes'],['auto','Lançar direto']].map(([v,l])=>`<button data-act="automode" data-v="${v}" class="${D.auto.mode===v?'on':''}">${l}</button>`).join('')}</div>
  <p class="lbl">${D.auto.mode==='auto'?'As movimentações entram sozinhas quando você abre o app. Você pode editar ou excluir depois.':'As movimentações ficam numa lista para você conferir e confirmar.'}</p>
  <label class="sw"><span>Me avisar quando detectar uma compra</span><input type="checkbox" id="lalert"></label></section>
+ <section class="card"><h2>Notificações que o app deve ignorar</h2><p class="lbl" style="margin-bottom:10px">Desmarque os apps que não fazem parte do seu controle pessoal, como os bancos da conta da empresa. Os apps aparecem aqui depois do primeiro aviso de compra, Pix ou transferência que mandarem.</p><div id="fapps"><div class="spin"></div></div>
+ <label class="f" style="margin-top:12px"><span>Ignorar também avisos que contenham (separe por vírgula)</span><input id="fwords" placeholder="Ex.: nome da empresa, final da conta PJ, CNPJ"></label><p class="lbl">Útil quando o mesmo app do banco mostra a conta pessoal e a da empresa.</p></section>
  <section class="card"><h2>Para acertar o cartão</h2><p class="lbl">Cadastre os 4 últimos dígitos de cada cartão em Mais › Cartões de crédito. Assim a compra cai na fatura certa.</p></section>
  <section class="card"><h2>Outras formas</h2><p class="lbl">Na galeria ou no app do banco, use "Compartilhar" e escolha Minhas finanças para lançar a partir de um print ou de um texto.</p></section>`;
-async function autoStatus(){const el=$('#lstat');if(!el)return;if(!BW){el.innerHTML='<p class="empty">Disponível no app instalado.</p>';return}
+let FILT={seen:{},ignored:[],words:[]};
+async function loadFilters(){if(!BW)return FILT;try{const r=await BW.getFilters();FILT={seen:r.seen||{},ignored:r.ignored||[],words:r.words||[]}}catch(e){}return FILT}
+function drawFilters(){const el=$('#fapps');if(!el)return;const apps=Object.entries(FILT.seen).sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
+ el.innerHTML=apps.length?apps.map(([pkg,name])=>`<label class="sw" style="margin:0;border-top:1px solid var(--line)"><span>${esc(name)}<br><small class="mut">${FILT.ignored.includes(pkg)?'ignorado':'lendo os avisos'}</small></span><input type="checkbox" data-fapp="${esc(pkg)}" ${FILT.ignored.includes(pkg)?'':'checked'} aria-label="Ler avisos de ${esc(name)}"></label>`).join(''):'<p class="empty">Nenhum app de banco mandou aviso ainda.</p>';
+ const w=$('#fwords');if(w&&document.activeElement!==w)w.value=FILT.words.join(', ')}
+async function saveFilters(){if(!BW)return;try{await BW.setFilters({ignored:FILT.ignored,words:FILT.words})}catch(e){}
+ const low=FILT.words.map(w=>w.toLowerCase()).filter(Boolean);const drop=PEND.filter(x=>FILT.ignored.includes(x.pkg)||low.some(w=>x.text.toLowerCase().includes(w))).map(x=>x.id);if(drop.length)await removePend(drop)}
+async function autoStatus(){const el=$('#lstat');if(!el)return;if(!BW){el.innerHTML='<p class="empty">Disponível no app instalado.</p>';const f=$('#fapps');if(f)f.innerHTML='<p class="empty">Disponível no app instalado.</p>';return}
+ loadFilters().then(drawFilters);
  const s=await BW.status();el.innerHTML=s.enabled?`<p class="pos"><b>Permissão ativada.</b> O app está acompanhando as notificações.</p><button class="btn alt sm" data-act="lset">Abrir configurações</button>`:`<p class="neg"><b>Permissão desativada.</b></p><p class="lbl">Toque no botão, encontre "Minhas finanças" na lista e ative. O Android vai mostrar um alerta padrão sobre acesso às notificações.</p><button class="btn" data-act="lset" style="width:100%">Permitir leitura de notificações</button>`;const a=$('#lalert');if(a)a.checked=s.alert}
 async function permStatus(){const el=$('#permbox');if(!el||!LN)return;const p=await LN.checkPermissions();el.innerHTML=p.display==='granted'?'':`<div class="note">Os avisos estão bloqueados.<button class="btn sm" data-act="lnperm">Permitir avisos</button></div>`}
 V.inbox=()=>{if(!PEND.length)return`<section class="card"><p class="empty">Nenhuma movimentação esperando revisão.</p><button class="btn alt" data-act="goto" data-v="auto">Configurar leitura automática</button></section>`;
- const items=[...PEND].reverse();return`<div class="btns"><button class="btn" data-act="pendall">Lançar todas</button><button class="btn alt" data-act="pendclear">Descartar todas</button></div><section class="card">${items.map(it=>{const p=parseNotif(it.text);const dt=new Date(it.time);return`<div class="goal"><p class="lbl">${esc(it.app)} · ${dt.toLocaleDateString('pt-BR')} ${pad(dt.getHours())}:${pad(dt.getMinutes())}</p><p style="margin:4px 0 8px;font-size:14px">${esc(it.text)}</p>${p?`<p style="margin:0 0 10px"><b class="${p.kind==='inc'?'pos':'neg'}">${p.kind==='inc'?'+':'−'} ${BRL.format(p.amount)}</b> · ${esc(p.desc)}${p.inst?` · ${p.inst}x`:''}${p.last4?` · final ${esc(p.last4)}`:''}</p>`:'<p class="neg" style="margin:0 0 10px">Não encontrei o valor.</p>'}<div class="btns"><button class="btn sm" data-act="pendone" data-id="${esc(it.id)}">${p?'Conferir e lançar':'Lançar manualmente'}</button><button class="btn sm alt" data-act="pendskip" data-id="${esc(it.id)}">Descartar</button></div></div>`}).join('')}</section>`};
+ const items=[...PEND].reverse();return`<div class="btns"><button class="btn" data-act="pendall">Lançar todas</button><button class="btn alt" data-act="pendclear">Descartar todas</button></div><section class="card">${items.map(it=>{const p=parseNotif(it.text);const dt=new Date(it.time);return`<div class="goal"><p class="lbl">${esc(it.app)} · ${dt.toLocaleDateString('pt-BR')} ${pad(dt.getHours())}:${pad(dt.getMinutes())}</p><p style="margin:4px 0 8px;font-size:14px">${esc(it.text)}</p>${p?`<p style="margin:0 0 10px"><b class="${p.kind==='inc'?'pos':'neg'}">${p.kind==='inc'?'+':'−'} ${BRL.format(p.amount)}</b> · ${esc(p.desc)}${p.inst?` · ${p.inst}x`:''}${p.last4?` · final ${esc(p.last4)}`:''}</p>`:'<p class="neg" style="margin:0 0 10px">Não encontrei o valor.</p>'}<div class="btns"><button class="btn sm" data-act="pendone" data-id="${esc(it.id)}">${p?'Conferir e lançar':'Lançar manualmente'}</button><button class="btn sm alt" data-act="pendskip" data-id="${esc(it.id)}">Descartar</button><button class="btn sm alt" data-act="pendign" data-id="${esc(it.id)}">Ignorar ${esc(it.app)}</button></div></div>`}).join('')}</section>`};
 
 function nativeInit(){
  document.documentElement.classList.add('native');
@@ -1007,6 +1017,8 @@ document.addEventListener('click',e=>{
  case'docaptxt':{const p=parseNotif($('#captxt').value);if(!p){toast('Não encontrei um valor em R$ no texto');break}formFromParsed(p);break}
  case'pendone':{const it=PEND.find(x=>x.id===id);if(!it)break;const p=parseNotif(it.text);if(p)formFromParsed(p,id);else{txForm(null);F.pendId=id;F.notes=it.text.slice(0,120);drawForm()}break}
  case'pendskip':removePend([id]);break;
+ case'pendign':{const it=PEND.find(x=>x.id===id);if(!it)break;confirmBox(`Os avisos do app ${esc(it.app)} não serão mais lidos, e os que estão esperando revisão serão descartados. Dá para voltar atrás em Mais › Leitura automática.`,'dopendign',id,'Ignorar app');break}
+ case'dopendign':{const it=PEND.find(x=>x.id===id);closeSheet();if(!it)break;await0(async()=>{await loadFilters();if(!FILT.ignored.includes(it.pkg))FILT.ignored.push(it.pkg);FILT.seen[it.pkg]=FILT.seen[it.pkg]||it.app;await saveFilters();toast('Avisos de '+it.app+' serão ignorados')});break}
  case'pendclear':confirmBox('Todas as movimentações detectadas serão descartadas.','dopendclear');break;
  case'dopendclear':closeSheet();removePend(PEND.map(x=>x.id));break;
  case'pendall':{const ok=[];for(const it of PEND){const p=parseNotif(it.text);if(p){txFromParsed(p);ok.push(it.id)}}save();removePend(ok);toast(ok.length+' lançamentos adicionados');break}
@@ -1097,6 +1109,8 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.id==='capfile'&&t.files?.[0])ocrBlob(t.files[0]);
  else if(['remon','remdays','remhour'].includes(t.id)){D.rem={on:$('#remon').checked,days:+$('#remdays').value,hour:+$('#remhour').value};save();if(D.rem.on&&LN)LN.requestPermissions().then(()=>{permStatus();scheduleReminders()});toast('Avisos atualizados')}
  else if(t.id==='lalert')BW?.configure({alert:t.checked});
+ else if(t.dataset.fapp){const pk=t.dataset.fapp;FILT.ignored=FILT.ignored.filter(x=>x!==pk);if(!t.checked)FILT.ignored.push(pk);saveFilters().then(drawFilters);toast(t.checked?'Avisos deste app voltam a ser lidos':'Avisos deste app serão ignorados')}
+ else if(t.id==='fwords'){FILT.words=t.value.split(',').map(s=>s.trim()).filter(Boolean);saveFilters();toast('Palavras salvas')}
 });
 document.addEventListener('focusout',e=>{const t=e.target;if(t.matches?.('input[inputmode=decimal]')&&t.value.trim()){const v=parseBR(t.value);if(!isNaN(v))t.value=v.toFixed(2).replace('.',',')}});
 let qT;document.addEventListener('input',e=>{if(e.target.id==='fq'){clearTimeout(qT);qT=setTimeout(()=>{U.f.q=e.target.value;render();const q=$('#fq');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}},300)}});
