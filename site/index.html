@@ -339,6 +339,7 @@ function render(){
  let h='';
  if(D.sample)h+=`<div class="note">Você está vendo dados de exemplo.<button class="btn sm" data-act="reset">Apagar e começar do zero</button></div>`;
  if(!canStore)h+=`<div class="note">Este navegador não está deixando salvar os dados. Faça um backup em Mais › Backup antes de sair.</div>`;
+ if(SYNC==='err'&&U.view==='home')h+=`<div class="note">A sincronização falhou.<button class="btn sm" data-act="goto" data-v="sync">Ver detalhes</button></div>`;
  if(PEND.length&&U.view==='home')h+=`<div class="note"><b>${PEND.length} ${PEND.length>1?'movimentações detectadas':'movimentação detectada'}</b> nas notificações do banco.<button class="btn sm" data-act="goto" data-v="inbox">Revisar</button></div>`;
  h+=(V[U.view]||V.home)();
  view.innerHTML=h;view.dataset.v=U.view;
@@ -814,7 +815,7 @@ async function startSync(){SYNC='syncing';render();try{
  D=Object.assign(mergeInto(local,remote),keep);
  LAST={};for(const c of COLS){LAST[c]={};for(const x of remote[c])LAST[c][x.id]=JSON.stringify(x)}LAST.meta=JSON.stringify(remote.meta?.budgets||{});
  SYNC='on';syncErr='';saveLocal();await pushNow();subscribe();lastSync=Date.now();render();toast('Sincronização ativa')}
- catch(e){SYNC='err';syncErr=/permission/i.test(e?.message||'')?'sem permissão no banco de dados (confira as regras)':(e?.message||'falha');render()}}
+ catch(e){SYNC='err';syncErr=(/permission/i.test(e?.message||'')?'sem permissão no banco de dados':'falha ao sincronizar')+' ['+(e?.code||'')+': '+(e?.message||'')+']';console.error(e);render()}}
 function saveLocal(){const s=JSON.stringify(D);try{localStorage.setItem(KEY,s)}catch(e){}if(Pref)Pref.set({key:KEY,value:s}).catch(()=>{});schedLater()}
 let rT;const renderLater=()=>{clearTimeout(rT);rT=setTimeout(()=>{if($('#ov').hidden)render()},250)};
 function subscribe(){stopSyncListeners();
@@ -839,7 +840,7 @@ async function pushNow(){if(SYNC!=='on'||!LAST||!USER)return;const ops=[];
 V.sync=()=>{if(!SYNC_OK)return`<section class="card"><h2>Sincronização ainda não configurada</h2><p class="lbl">Esta versão ainda não está ligada ao seu projeto Firebase. Assim que a configuração for adicionada, você poderá entrar com Google aqui.</p></section>`;
  if(SYNC==='on')return`<section class="card"><h2>Sincronização ativa</h2><p style="margin:0 0 6px">Conta: <b>${esc(USER?.email||'')}</b></p><p class="lbl" style="margin-bottom:14px">Tudo o que você lança aqui aparece no ${CAP?'painel do computador':'app do celular'} em segundos. Sem internet, as mudanças ficam guardadas e sobem quando a conexão voltar.${lastSync?' Última atualização: '+new Date(lastSync).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.':''}</p><button class="btn alt" data-act="signout">Sair desta conta</button></section>
   ${!CAP&&SITE_URL?'':''}`;
- return`<section class="card"><h2>${SYNC==='syncing'?'Sincronizando…':'Ver no celular e no computador'}</h2>${SYNC==='err'?`<p class="neg">Erro: ${esc(syncErr)}</p>`:''}<p class="lbl" style="margin-bottom:14px">Entre com a mesma conta Google no app e no painel do computador. Os dados deste aparelho são enviados e unidos aos que já estiverem na nuvem, sem duplicar.</p><button class="btn" data-act="signin" style="width:100%">Entrar com Google</button></section>`};
+ return`<section class="card"><h2>${SYNC==='syncing'?'Sincronizando…':'Ver no celular e no computador'}</h2>${SYNC==='err'?`<p class="neg">Erro: ${esc(syncErr)}</p><div class="btns" style="margin-bottom:12px"><button class="btn" data-act="resync">Tentar de novo</button><button class="btn alt" data-act="dosignout">Sair e entrar de novo</button></div>`:''}<p class="lbl" style="margin-bottom:14px">Entre com a mesma conta Google no app e no painel do computador. Os dados deste aparelho são enviados e unidos aos que já estiverem na nuvem, sem duplicar.</p><button class="btn" data-act="signin" style="width:100%">Entrar com Google</button></section>`};
 const SITE_URL='';
 
 /* ---------- eventos ---------- */
@@ -867,6 +868,7 @@ document.addEventListener('click',e=>{
  case'lset':BW?.openSettings();break;
  case'lnperm':LN?.requestPermissions().then(()=>{permStatus();scheduleReminders()});break;
  case'signin':signIn();break;
+ case'resync':if(USER)startSync();else signIn();break;
  case'signout':confirmBox('Você vai parar de sincronizar neste aparelho. Os dados continuam salvos aqui e na nuvem.','dosignout','','Sair');break;
  case'dosignout':closeSheet();signOutSync();break;
  case'close':closeSheet();break;
