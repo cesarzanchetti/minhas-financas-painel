@@ -464,7 +464,7 @@ function line(ms,vals){const W=320,H=150,p=28;const mn=Math.min(0,...vals),mx=Ma
  const pts=vals.map((v,i)=>x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ');
  return`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-height:260px" role="img" aria-label="Linha da evolução do saldo"><line x1="${p}" x2="${W-10}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line)"/><polyline points="${pts}" fill="none" stroke="var(--tl)" stroke-width="2.5" stroke-linejoin="round"/>${vals.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="var(--tl)"/>${i===vals.length-1||ms.length<=6?`<text x="${x(i)}" y="${y(v)-8}" text-anchor="middle" font-size="9" fill="var(--ink)">${D.hide?'':esc(CMP.format(v))}</text>`:''}<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="9" fill="var(--mut)">${mShort(ms[i])}</text>`).join('')}</svg>`}
 
-V.more=()=>{const it=[['sync','Sincronização',syncLabel()],['accounts','Contas','Corrente, poupança, carteira e investimentos'],['cards','Cartões de crédito','Limite, fechamento e vencimento'],['cats','Categorias','Personalize categorias de despesa e receita'],['recs','Lançamentos fixos','Contas que se repetem todo mês'],['rem','Lembretes de contas','Aviso no celular antes do vencimento'],['auto','Leitura automática','Lança compras a partir das notificações do banco'],['imp','Importar extrato ou fatura','Extrato da conta ou fatura do cartão com parcelas'],['backup','Backup e exportação','Salvar, restaurar e exportar CSV']];
+V.more=()=>{const it=[['sync','Sincronização',syncLabel()],['accounts','Contas','Corrente, poupança, carteira e investimentos'],['cards','Cartões de crédito','Limite, fechamento e vencimento'],['cats','Categorias','Personalize categorias de despesa e receita'],['recs','Lançamentos fixos','Contas que se repetem todo mês'],['rem','Lembretes de contas','Aviso no celular antes do vencimento'],['auto','Leitura automática','Lança compras a partir das notificações do banco'],['imp','Importar fatura ou extrato','PDF do banco: fatura do cartão com parcelas ou extrato da conta'],['backup','Backup e exportação','Salvar, restaurar e exportar CSV']];
  return`<section class="card">${it.map(([v,t,s])=>`<button class="li" data-act="goto" data-v="${v}"><span class="tx"><b>${t}</b><span>${s}</span></span><span class="mut">›</span></button>`).join('')}</section>
  <section class="card"><label class="sw"><span>Ocultar valores na tela</span><input type="checkbox" data-act="hide" ${D.hide?'checked':''}></label><button class="btn red" data-act="wipe" style="width:100%">Apagar todos os dados</button></section>
  <p class="lbl" style="text-align:center;padding:0 10px">Os dados ficam neste celular e entram no backup automático do Android no Google Drive da sua conta (Configurações do Android › Google › Backup).</p>`};
@@ -473,11 +473,13 @@ V.accounts=()=>`<button class="btn" data-act="accf">Nova conta</button><section 
 V.cards=()=>`<button class="btn" data-act="cardf">Novo cartão</button><section class="card">${D.cards.length?D.cards.map(c=>`<button class="li" data-act="cardf" data-id="${c.id}">${dot(c.color,c.name)}<span class="tx"><b>${esc(c.name)}</b><span>${c.final?'Final '+esc(c.final)+' · ':''}Limite ${money(c.limit)} · fecha dia ${c.close} · vence dia ${c.due}</span></span><span class="mut">›</span></button>`).join(''):'<p class="empty">Nenhum cartão ainda.</p>'}</section>`;
 V.cats=()=>`<div class="seg">${[['exp','Despesas'],['inc','Receitas']].map(([v,l])=>`<button data-act="catk" data-v="${v}" class="${U.catKind===v?'on':''}">${l}</button>`).join('')}</div><button class="btn" data-act="catf">Nova categoria</button><section class="card">${D.cats.filter(c=>c.kind===U.catKind).map(c=>`<button class="li" data-act="catf" data-id="${c.id}">${dot(c.color,c.name)}<span class="tx"><b>${esc(c.name)}</b><span>${D.tx.filter(t=>t.catId===c.id).length} lançamentos</span></span><span class="mut">›</span></button>`).join('')}</section>`;
 V.recs=()=>{const L=D.recs;return`<p class="lbl">Para criar, toque em + e escolha "Fixo mensal" em Repetir.</p><section class="card">${L.length?L.map(r=>`<button class="li" data-act="recf" data-id="${r.id}">${dot(cat(r.catId)?.color||'#999',cat(r.catId)?.name)}<span class="tx"><b>${esc(r.desc)}</b><span>Todo dia ${r.day} · ${esc(r.cardId?card(r.cardId)?.name:acc(r.accId)?.name)}${r.end?' · encerrado em '+mName(r.end):''}</span></span><span class="am ${r.kind==='inc'?'pos':'neg'}">${money(r.amount)}</span></button>`).join(''):'<p class="empty">Nenhum lançamento fixo.</p>'}</section>`};
-V.imp=()=>{const isCard=(U.impT||'').startsWith('c:');return`<section class="card"><h2>Importar extrato ou fatura</h2>
- <label class="f"><span>Importar para</span><select id="impacc">${opts(liveAccs().map(a=>['a:'+a.id,a.name]).concat(D.cards.map(c=>['c:'+c.id,c.name+' (cartão)'])),U.impT||'')}</select></label>
- <p class="lbl" style="margin-bottom:12px">${isCard?'Envie a <b>fatura do cartão</b> em PDF, CSV ou OFX. O app identifica as compras parceladas (ex.: 03/10) e lança as parcelas que ainda faltam nas próximas faturas.':'Envie o <b>extrato da conta</b> em OFX ou CSV, baixado no app ou site do banco. Lançamentos repetidos são ignorados e a categoria é sugerida pelo histórico.'}</p>
- <label class="f"><span>Arquivo</span><input type="file" id="impfile" accept="${isCard?'.pdf,.csv,.ofx,.txt,.qfx,application/pdf':'.ofx,.csv,.txt,.qfx'}"></label><div id="impprev"></div></section>
- <section class="card"><h2>Dicas</h2><p class="lbl">${isCard?'PDF: use o arquivo original da fatura baixado do app do banco (não serve foto ou print). Se ele tiver senha, o app pede. Compras repetidas ou parcelas já lançadas são ignoradas, então pode importar a mesma fatura de novo sem duplicar.':'CSV: colunas de data, descrição e valor, separadas por ponto e vírgula ou vírgula. Valores negativos viram despesas.'}</p></section>`};
+V.imp=()=>{if(!U.impT)U.impT=D.cards.length?'c:'+D.cards[0].id:'a:'+(liveAccs()[0]?.id||'');const isCard=U.impT.startsWith('c:');
+ const list=isCard?D.cards.map(c=>['c:'+c.id,c.name]):liveAccs().map(a=>['a:'+a.id,a.name]);
+ return`<div class="seg">${[['c','Fatura do cartão'],['a','Extrato da conta']].map(([k,l])=>`<button data-act="impmode" data-v="${k}" class="${(isCard?'c':'a')===k?'on':''}">${l}</button>`).join('')}</div>
+ <section class="card">${list.length?`<label class="f"><span>${isCard?'Cartão':'Conta'}</span><select id="impacc">${opts(list,U.impT)}</select></label>
+ <p class="lbl" style="margin-bottom:12px">${isCard?'Envie a fatura em <b>PDF</b>, do jeito que o app ou site do banco entrega (também aceita CSV e OFX). O app identifica as compras parceladas (ex.: 03/10) e lança as parcelas que ainda faltam nas próximas faturas.':'Envie o extrato da conta em <b>PDF</b>, do jeito que o banco entrega (também aceita OFX e CSV). Lançamentos repetidos são ignorados e a categoria é sugerida pelo histórico.'}</p>
+ <label class="f"><span>Arquivo</span><input type="file" id="impfile" accept=".pdf,.csv,.ofx,.txt,.qfx,application/pdf"></label><div id="impprev"></div>`:`<p class="empty">Cadastre ${isCard?'um cartão':'uma conta'} primeiro.</p><button class="btn" data-act="goto" data-v="${isCard?'cards':'accounts'}">Cadastrar</button>`}</section>
+ <section class="card"><h2>Dicas</h2><p class="lbl">Use o PDF original baixado do app ou site do banco: foto ou print da tela não funciona aqui. Se o PDF tiver senha, o app pede (muitos bancos usam os primeiros dígitos do CPF). Pode importar o mesmo arquivo de novo sem medo: o que já foi lançado é ignorado.</p></section>`};
 V.backup=()=>`<section class="card"><h2>Backup completo</h2><p class="lbl" style="margin-bottom:12px">Guarde uma cópia de todos os seus dados em um arquivo .json. Use para trocar de aparelho ou se limpar o navegador.</p><div class="btns"><button class="btn" data-act="bk">Salvar backup</button><button class="btn alt" data-act="bkcopy">Copiar backup</button></div>
  <label class="f" style="margin-top:14px"><span>Restaurar de um arquivo de backup</span><input type="file" id="restfile" accept=".json,.txt"></label><button class="btn alt sm" data-act="restpaste">Colar backup como texto</button></section>
  <section class="card"><h2>Exportar lançamentos (CSV)</h2><p class="lbl" style="margin-bottom:12px">Planilha com data, descrição, categoria, conta, tipo, valor e situação. Abre no Excel ou Google Planilhas.</p><div class="btns"><button class="btn" data-act="csv" data-v="m">${esc(mName(U.month))}</button><button class="btn alt" data-act="csv" data-v="all">Todos</button></div></section>`;
@@ -643,6 +645,28 @@ async function pdfLines(file,password){const pdfjs=window.pdfjsLib;if(!pdfjs)thr
   rows.sort((a,b)=>b.y-a.y).forEach(r=>lines.push(r.items.sort((a,b)=>a.x-b.x).map(i=>i.s).join(' ')))}
  return lines}
 let ST=null;
+
+/* extrato de conta em PDF: datas por linha ou em cabeçalhos; valor e saldo ao fim */
+const NEG_RE=/enviad|pagamento|pagto|pgto|compra|d[eé]bito|saque|tarifa|boleto|transf\w*\s+env|pix\s+env|aplica[cç][aã]o|iof|juros|anuidade/i,POS_RE=/recebid|dep[oó]sito|cr[eé]dito|estorno|rendimento|sal[aá]rio|resgate|reembolso|transf\w*\s+receb|pix\s+receb/i;
+function parseAccLines(lines){const out=[];let cur=null;const ref=today();
+ const mkd=(d,m,y)=>y?(y.length===2?'20'+y:y)+'-'+pad(m)+'-'+pad(d):stmtYear(+m,+d,ref);
+ for(const raw of lines){let L=raw.replace(/\s+/g,' ').trim();if(!L)continue;
+  let m=L.match(/^(\d{2})\/(\d{2})(?:\/(\d{2,4}))?$/);if(m){cur=mkd(m[1],m[2],m[3]);continue}
+  m=L.match(/^(\d{1,2})\s+(?:de\s+)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\w*\.?\s+(?:de\s+)?(\d{4})\b(.*)$/i);
+  if(m){cur=mkd(m[1],MON[m[2].toLowerCase()],m[3]);L=m[4].trim();if(!L||!/\d,\d{2}/.test(L))continue}
+  else{m=L.match(/^(\d{2})\/(\d{2})(?:\/(\d{2,4}))?\s+(.+)$/);if(m){cur=mkd(m[1],m[2],m[3]);L=m[4]}else if(!cur)continue}
+  const vals=[...L.matchAll(/(-\s?)?(?:R\$\s?)?(-?\d{1,3}(?:\.\d{3})*,\d{2})(\s?[CD]\b|\s?-(?=\s|$))?/g)];if(!vals.length)continue;
+  const v=vals[0];let desc=L.slice(0,v.index).replace(/[-–|]\s*$/,'').trim();
+  if(desc.length<3||/^(saldo|total|s\s?a\s?l\s?d\s?o|lan[cç]amentos|data|hist[oó]rico|valor)/i.test(desc))continue;
+  let a=parseBR(v[2]);if(isNaN(a)||!a)continue;const s=(v[1]||'')+(v[2].startsWith('-')?'-':'')+(v[3]||'');
+  let neg=/-|D/.test(s)?true:/C/.test(s)?false:NEG_RE.test(desc)?true:POS_RE.test(desc)?false:true;
+  if(cur>ref)continue;
+  out.push({date:cur,desc,amount:neg?-Math.abs(a):Math.abs(a)})}
+ return out}
+async function readAccPdf(file,password){const pv=$('#impprev');pv.innerHTML='<div class="spin"></div>';
+ try{const lines=await pdfLines(file,password);const rows=parseAccLines(lines);if(!rows.length){pv.innerHTML='<p class="neg">Não encontrei lançamentos nesse PDF. Se ele for escaneado (imagem), baixe o extrato em OFX ou CSV no app do banco.</p>';return}showImport(rows)}
+ catch(e){if(e?.name==='PasswordException'){pv.innerHTML=`<p>${password?'Senha incorreta. ':''}Este PDF tem senha (muitos bancos usam parte do CPF).</p><label class="f"><span>Senha do PDF</span><input id="pdfpw" type="password" autocomplete="off"></label><button class="btn" data-act="pdfpw" style="width:100%">Abrir PDF</button>`;ST={file,acc:true};return}
+  pv.innerHTML=`<p class="neg">Não consegui ler o arquivo: ${esc(e?.message||'formato desconhecido')}</p>`}}
 async function readStatement(file,password){const pv=$('#impprev');pv.innerHTML='<div class="spin"></div>';
  try{let lines,text;
   if(/\.pdf$/i.test(file.name)||file.type==='application/pdf'){lines=await pdfLines(file,password);text=lines.join('\n')}
@@ -879,6 +903,7 @@ document.addEventListener('click',e=>{
  case'mprev':U.month=addM(U.month,-1);render();break;
  case'mnext':U.month=addM(U.month,1);render();break;
  case'new':{if(!liveAccs().length){toast('Cadastre uma conta primeiro');go('accounts',true);break}txForm(null,U.view==='cardv'?{cardId:U.card}:null);break}
+ case'impmode':U.impT=v==='c'?(D.cards[0]?'c:'+D.cards[0].id:'c:'):'a:'+(liveAccs()[0]?.id||'');IMP=null;ST=null;render();break;
  case'impcard':U.impT='c:'+U.card;go('imp',true);break;
  case'newcard':txForm(null,{cardId:U.card});break;
  case'edit':{if(e.target.closest('[data-act=paid]'))break;const t=D.tx.find(x=>x.id===id);if(t)txForm(t);break}
@@ -926,7 +951,7 @@ document.addEventListener('click',e=>{
  case'repn':U.repN=+v;render();break;
  case'doimp':doImport();break;
  case'dostmt':doStatement();break;
- case'pdfpw':{const pw=$('#pdfpw').value;if(ST?.file)readStatement(ST.file,pw);break}
+ case'pdfpw':{const pw=$('#pdfpw').value;if(ST?.file)(ST.acc?readAccPdf:readStatement)(ST.file,pw);break}
  case'bk':offerFile('backup-financas-'+today()+'.json',JSON.stringify(D));break;
  case'bkcopy':navigator.clipboard?.writeText(JSON.stringify(D)).then(()=>toast('Backup copiado'),()=>offerFile('backup.json',JSON.stringify(D)));break;
  case'restpaste':openSheet(`<h3>Colar backup${X}</h3><textarea class="code" id="pta" placeholder="Cole aqui o texto do backup"></textarea><p class="lbl">Os dados atuais deste aparelho serão substituídos.</p><button class="btn" style="width:100%;margin-top:10px" data-act="dorest">Restaurar</button>`);break;
@@ -941,6 +966,7 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(['xpay','xrep','xdate','xim'].includes(t.id)){readForm();drawForm()}
  else if(t.id==='xdesc'&&F&&F.isNew&&!$('#xcat')?.value){const c=guessCat(t.value,F.kind);const p=[...D.tx].reverse().find(x=>x.kind===F.kind&&x.desc.toLowerCase()===t.value.toLowerCase());if(p){readForm();F.catId=c;drawForm()}}
  else if(t.id==='impfile'&&$('#impacc').value.startsWith('c:')){const f=t.files?.[0];if(f)readStatement(f)}
+ else if(t.id==='impfile'&&/\.pdf$/i.test(t.files?.[0]?.name||'')){readAccPdf(t.files[0])}
  else if(t.id==='impfile'||t.id==='restfile'){const f=t.files?.[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const txt=String(rd.result);if(t.id==='restfile'){restore(txt);return}const rows=/<OFX|<STMTTRN/i.test(txt)?parseOFX(txt):parseCSV(txt);if(!rows.length){$('#impprev').innerHTML='<p class="neg">Não encontrei lançamentos nesse arquivo.</p>';return}showImport(rows)};rd.readAsText(f,/\.ofx$/i.test(f.name)?'windows-1252':'utf-8')}
  else if(t.id==='impacc'){U.impT=t.value;IMP=null;ST=null;render()}
  else if(t.id==='stinv'&&ST){ST.inv=t.value;drawStatement()}
