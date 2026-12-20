@@ -183,6 +183,9 @@ main{padding:14px 14px 84px;display:grid;gap:14px}
 .feat span{font-size:13px;color:var(--mut)}
 .prev{font-size:13px;width:100%;border-collapse:collapse}
 .prev td{padding:5px 4px;border-top:1px solid var(--line)}
+.stl{display:grid;gap:0;margin-bottom:8px}.str{padding:8px 0;border-top:1px solid var(--line)}.str.dup{opacity:.55}
+.sth{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:baseline;font-size:14px}.sth b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sth .am{font-weight:700;white-space:nowrap}
+.stm{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-left:52px;margin-top:4px}.stm select{flex:1;min-width:150px;border:1.5px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 8px;font-size:14px;min-height:36px}
 .goal{padding:12px 0;border-top:1px solid var(--line)}
 .goal:first-of-type{border-top:0}
 .goal .hd{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
@@ -470,7 +473,7 @@ V.more=()=>{const it=[['sync','Sincronização',syncLabel()],['accounts','Contas
  <p class="lbl" style="text-align:center;padding:0 10px">Os dados ficam neste celular e entram no backup automático do Android no Google Drive da sua conta (Configurações do Android › Google › Backup).</p>`};
 
 V.accounts=()=>`<button class="btn" data-act="accf">Nova conta</button><section class="card">${D.accounts.length?D.accounts.map(a=>`<button class="li" data-act="accf" data-id="${a.id}">${dot(a.color,a.name)}<span class="tx"><b>${esc(a.name)}${a.archived?' <span class="tag">arquivada</span>':''}</b><span>${esc(a.type)} · saldo inicial ${money(a.initial)}</span></span><span class="am">${money(balance(a))}</span></button>`).join(''):'<p class="empty">Nenhuma conta ainda.</p>'}</section>`;
-V.cards=()=>`<button class="btn" data-act="cardf">Novo cartão</button><section class="card">${D.cards.length?D.cards.map(c=>`<button class="li" data-act="cardf" data-id="${c.id}">${dot(c.color,c.name)}<span class="tx"><b>${esc(c.name)}</b><span>${c.final?'Final '+esc(c.final)+' · ':''}Limite ${money(c.limit)} · fecha dia ${c.close} · vence dia ${c.due}</span></span><span class="mut">›</span></button>`).join(''):'<p class="empty">Nenhum cartão ainda.</p>'}</section>`;
+V.cards=()=>`<button class="btn" data-act="cardf">Novo cartão</button><section class="card">${D.cards.length?D.cards.map(c=>`<button class="li" data-act="cardf" data-id="${c.id}">${dot(c.color,c.name)}<span class="tx"><b>${esc(c.name)}</b><span>${c.final?'Finais '+esc(c.final)+' · ':''}Limite ${money(c.limit)} · fecha dia ${c.close} · vence dia ${c.due}</span></span><span class="mut">›</span></button>`).join(''):'<p class="empty">Nenhum cartão ainda.</p>'}</section>`;
 V.cats=()=>`<div class="seg">${[['exp','Despesas'],['inc','Receitas']].map(([v,l])=>`<button data-act="catk" data-v="${v}" class="${U.catKind===v?'on':''}">${l}</button>`).join('')}</div><button class="btn" data-act="catf">Nova categoria</button><section class="card">${D.cats.filter(c=>c.kind===U.catKind).map(c=>`<button class="li" data-act="catf" data-id="${c.id}">${dot(c.color,c.name)}<span class="tx"><b>${esc(c.name)}</b><span>${D.tx.filter(t=>t.catId===c.id).length} lançamentos</span></span><span class="mut">›</span></button>`).join('')}</section>`;
 V.recs=()=>{const L=D.recs;return`<p class="lbl">Para criar, toque em + e escolha "Fixo mensal" em Repetir.</p><section class="card">${L.length?L.map(r=>`<button class="li" data-act="recf" data-id="${r.id}">${dot(cat(r.catId)?.color||'#999',cat(r.catId)?.name)}<span class="tx"><b>${esc(r.desc)}</b><span>Todo dia ${r.day} · ${esc(r.cardId?card(r.cardId)?.name:acc(r.accId)?.name)}${r.end?' · encerrado em '+mName(r.end):''}</span></span><span class="am ${r.kind==='inc'?'pos':'neg'}">${money(r.amount)}</span></button>`).join(''):'<p class="empty">Nenhum lançamento fixo.</p>'}</section>`};
 V.imp=()=>{if(!U.impT)U.impT=D.cards.length?'c:'+D.cards[0].id:'a:'+(liveAccs()[0]?.id||'');const isCard=U.impT.startsWith('c:');
@@ -556,7 +559,7 @@ function accForm(id){const a=id?acc(id):{name:'',type:'Conta corrente',initial:0
  <div class="btns"><button class="btn" data-act="saveacc" data-id="${id||''}">Salvar</button>${id?`<button class="btn red" data-act="delacc" data-id="${id}">Excluir</button>`:''}</div>`)}
 function cardForm(id){const c=id?card(id):{name:'',limit:0,close:1,due:10,accId:liveAccs()[0]?.id||'',color:COLORS[1]};pickedColor=c.color;
  openSheet(`<h3>${id?'Editar cartão':'Novo cartão'}${X}</h3><label class="f"><span>Nome</span><input id="cname" value="${esc(c.name)}" placeholder="Ex.: Nubank, Inter" autofocus></label>
- <div class="f2"><label class="f"><span>Limite (R$)</span><input id="climit" inputmode="decimal" value="${numIn(c.limit)}"></label><label class="f"><span>Final do cartão</span><input id="cfinal" inputmode="numeric" maxlength="4" placeholder="1234" value="${esc(c.final||'')}"></label></div>
+ <div class="f2"><label class="f"><span>Limite (R$)</span><input id="climit" inputmode="decimal" value="${numIn(c.limit)}"></label><label class="f"><span>Finais do cartão</span><input id="cfinal" inputmode="numeric" placeholder="1234, 5678" value="${esc(c.final||'')}"></label></div>
  <div class="f2"><label class="f"><span>Dia do fechamento</span><input id="cclose" type="number" min="1" max="31" value="${c.close}"></label><label class="f"><span>Dia do vencimento</span><input id="cdue" type="number" min="1" max="31" value="${c.due}"></label></div>
  <label class="f"><span>Conta padrão para pagar a fatura</span><select id="cacc">${opts(liveAccs().map(a=>[a.id,a.name]),c.accId)}</select></label>
  <div class="f"><span>Cor</span>${colorPick(c.color)}</div>
@@ -593,7 +596,9 @@ function parseCSV(txt){const lines=txt.replace(/^\ufeff/,'').split(/\r?\n/).filt
  const pd=s=>{let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(m){let y=m[3].length===2?'20'+m[3]:m[3];return y+'-'+pad(m[2])+'-'+pad(m[1])}m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[0]:''};
  return rows.slice(hasH?1:0).map(r=>({date:pd(r[iD]||''),desc:(r[iS]||'Lançamento importado').replace(/\s+/g,' '),amount:parseBR(r[iV])})).filter(x=>x.date&&!isNaN(x.amount)&&x.amount!==0)}
 let IMP=null;
-function guessCat(desc,kind){const p=[...D.tx].reverse().find(t=>t.kind===kind&&t.desc.toLowerCase()===desc.toLowerCase());return p?.catId||otherCat(kind)?.id||''}
+const normK=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'').replace(/^(pg|mp|ec|infpay|pag|pagseguro)(?=[a-z])/,'').slice(0,8);
+function guessCat(desc,kind){const k=normK(desc);const r=D.catRules?.[kind+':'+k];if(r&&cat(r))return r;const H=[...D.tx].reverse();
+ const p=H.find(t=>t.kind===kind&&t.desc.toLowerCase()===String(desc).toLowerCase())||(k.length>=4&&H.find(t=>t.kind===kind&&normK(t.desc)===k));return p?.catId||otherCat(kind)?.id||''}
 function showImport(rows){const target=$('#impacc').value;IMP={rows,target};const isCard=target.startsWith('c:');const id=target.slice(2);
  const dup=r=>D.tx.some(t=>(r.fitid&&t.fitid===r.fitid)||(t.date===r.date&&Math.abs(t.amount-Math.abs(r.amount))<0.005&&t.desc===r.desc&&(isCard?t.cardId===id:t.accId===id)));
  rows.forEach(r=>r.dup=dup(r));const n=rows.filter(r=>!r.dup).length;
@@ -617,7 +622,7 @@ function instOf(desc){/* "03/10", "PARC 03/10", "Parcela 3 de 10", "3/10" */
  return{n,t,base:desc.replace(m[0],'').replace(/\s*[-–]\s*$/,'').replace(/\s+[-–]\s+/g,' ').replace(/\s+/g,' ').trim()}}
 function stmtYear(mm,dd,refDue){/* ano mais recente em que a data não passa do vencimento */
  let y=+refDue.slice(0,4);const d=()=>y+'-'+pad(mm)+'-'+pad(dd);if(d()>refDue)y--;return d()}
-const SKIP_LINE=/limite|saque|total a pagar|pagamento m[ií]nimo|vence em|vencimento|consumos de|resumo|melhor dia|fechamento|emitida|per[ií]odo|\d{2}\/\d{2}(\/\d{2,4})?\s+(a|at[eé])\s+\d{2}\/\d{2}/i;
+const SKIP_LINE=/limite|saque|total a pagar|total de compras|fatura anterior|pagamento recebido|saldo em aberto|\d{1,2}\s+(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\w*\.?\s+(a|at[eé])\s+\d{1,2}\s+(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)|pagamento m[ií]nimo|vence em|vencimento|consumos de|resumo|melhor dia|fechamento|emitida|per[ií]odo|\d{2}\/\d{2}(\/\d{2,4})?\s+(a|at[eé])\s+\d{2}\/\d{2}/i;
 function parseStmtLines(lines,refDue){const out=[];
  for(let raw of lines){const L=raw.replace(/\s+/g,' ').trim();if(!L||SKIP_LINE.test(L))continue;
   /* linhas com duas colunas: separa cada "data ... valor" */
@@ -629,10 +634,10 @@ function parseStmtLines(lines,refDue){const out=[];
   else{m=S.match(/^(\d{1,2})\s+(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\w*\.?\s+(.+?)\s+(-\s?)?(?:R\$\s?)?(-?\d{1,3}(?:\.\d{3})*,\d{2})$/i);
    if(!m)continue;date=stmtYear(MON[m[2].toLowerCase()],+m[1],refDue);desc=m[3];val=parseBR(m[5]);if(m[4])val=-val}
   if(!(+date.slice(5,7)>=1&&+date.slice(5,7)<=12)||isNaN(val)||val===0)continue;
-  desc=desc.replace(/\s+/g,' ').trim();
+  const l4=(desc.match(/(?:[•*●·]\s?){2,}\s*(\d{4})/)||[])[1]||'';desc=desc.replace(/(?:[•*●·]\s?){2,}\s*\d{4}\s*/g,' ').replace(/\s+/g,' ').trim();
   if(/^(total|saldo|limite|vencimento|venc\.|pagamento m[ií]nimo|valor (total|m[ií]nimo|da fatura)|fatura anterior)|:$/i.test(desc))continue;
   if((desc.replace(/(?:parc(?:ela)?\.?\s*)?\b\d{1,2}\s?(?:\/|de)\s?\d{1,2}\b/ig,'').match(/[A-Za-zÀ-ú]/g)||[]).length<3)continue;
-  out.push({date,desc,amount:val})}}
+  out.push({date,desc,amount:val,last4:l4})}}
  return out}
 function findDue(text){let m=text.match(/venc\w*[^0-9]{0,30}(\d{2})[\/.](\d{2})[\/.](\d{2,4})/i);if(m)return(m[3].length===2?'20'+m[3]:m[3])+'-'+m[2]+'-'+m[1];
  m=text.match(/venc\w*[^0-9]{0,30}(\d{1,2})\s+(?:de\s+)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\w*\.?\s+(?:de\s+)?(\d{4})/i);if(m)return m[3]+'-'+pad(MON[m[2].toLowerCase()])+'-'+pad(m[1]);return null}
@@ -679,30 +684,46 @@ async function readStatement(file,password){const pv=$('#impprev');pv.innerHTML=
   showStatement(rows,due)}
  catch(e){if(e?.name==='PasswordException'){pv.innerHTML=`<p>${password?'Senha incorreta. ':''}Este PDF tem senha (muitos bancos usam parte do CPF).</p><label class="f"><span>Senha do PDF</span><input id="pdfpw" type="password" autocomplete="off"></label><button class="btn" data-act="pdfpw" style="width:100%">Abrir PDF</button>`;ST={file};return}
   pv.innerHTML=`<p class="neg">Não consegui ler o arquivo: ${esc(e?.message||'formato desconhecido')}</p>`}}
-function showStatement(rows,due){const cid=$('#impacc').value.slice(2),c=card(cid);const items=normStmt(rows);
+function showStatement(rows,due){let cid=$('#impacc').value.slice(2);const l4s=[...new Set(rows.map(r=>r.last4).filter(Boolean))];const byF=D.cards.find(c=>cardFinals(c).some(f=>l4s.includes(f)));if(byF&&byF.id!==cid){cid=byF.id;$('#impacc').value='c:'+cid;U.impT='c:'+cid;toast('Cartão '+byF.name+' identificado pelo final')}const c=card(cid);const items=normStmt(rows);
  let inv=due?ym(due):null;if(!inv){const ds=items.filter(i=>!i.inst).map(i=>i.date).sort();inv=invoiceFor(c,ds[ds.length-1]||today())}
- ST={cid,items,inv};drawStatement()}
+ ST={cid,items,inv,cats:{},manual:{}};drawStatement()}
 const normD=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'').slice(0,10);
-function stmtPlan(){const {cid,items,inv}=ST;const ex=D.tx.filter(t=>t.cardId===cid&&t.kind==='exp');
- const same=(t,amt,desc)=>Math.abs(t.amount-amt)<0.011&&(normD(t.desc).slice(0,6)===normD(desc).slice(0,6)||!desc);
- return items.filter(i=>!i.credit).map(i=>{const dup=ex.find(t=>t.invoice===inv&&same(t,i.amount,i.base)&&(!i.inst||!t.inst||t.inst.n===i.inst.n));
-  const fut=[];if(i.inst)for(let k=i.inst.n+1;k<=i.inst.t;k++){const iv=addM(inv,k-i.inst.n);const has=ex.find(t=>t.invoice===iv&&same(t,i.amount,i.base)&&(!t.inst||t.inst.n===k));if(!has)fut.push({k,iv})}
-  return{...i,dup:!!dup,fut}})}
-function drawStatement(){const c=card(ST.cid),P=stmtPlan(),cr=ST.items.filter(i=>i.credit).length;const nNew=P.filter(p=>!p.dup).length,nFut=P.reduce((s,p)=>s+p.fut.length,0),nInst=P.filter(p=>p.inst).length;
+const dayDiff=(a,b)=>Math.abs((new Date(a+'T12:00')-new Date(b+'T12:00'))/864e5);
+function stmtPlan(){const {cid,items,inv}=ST;const ex=D.tx.filter(t=>t.cardId===cid&&t.kind==='exp');const used=new Set();
+ const amtEq=(t,a)=>Math.abs(t.amount-a)<0.011;
+ const take=f=>{const t=ex.find(t=>!used.has(t.id)&&f(t));if(t)used.add(t.id);return t};
+ const list=items.map((it,idx)=>({...it,idx})).filter(i=>!i.credit);
+ /* primeiro as compras à vista: mesmo valor e data próxima (pega o que entrou pela notificação), depois mesma fatura e nome parecido */
+ for(const i of list){if(i.inst)continue;i.dupT=take(t=>!t.inst&&amtEq(t,i.amount)&&dayDiff(t.date,i.date)<=4)||take(t=>!t.inst&&t.invoice===inv&&amtEq(t,i.amount)&&normD(t.desc).slice(0,5)===normD(i.base).slice(0,5))}
+ for(const i of list){if(!i.inst)continue;
+  i.dupT=take(t=>t.invoice===inv&&amtEq(t,i.amount)&&(t.inst?t.inst.n===i.inst.n:dayDiff(t.date,i.date)<=4||normD(t.desc).slice(0,5)===normD(i.base).slice(0,5)));
+  i.fut=[];for(let k=i.inst.n+1;k<=i.inst.t;k++){const iv=addM(inv,k-i.inst.n);const has=take(t=>t.invoice===iv&&amtEq(t,i.amount)&&(!t.inst||t.inst.n===k)&&(normD(t.desc).slice(0,5)===normD(i.base).slice(0,5)||(i.dupT&&t.groupId&&t.groupId===i.dupT.groupId)));if(!has)i.fut.push({k,iv})}}
+ for(const i of list){i.dup=!!i.dupT;i.byNotif=!!(i.dupT&&/notifica/i.test(i.dupT.notes||''));if(!i.fut)i.fut=[];if(ST.cats[i.idx]===undefined)ST.cats[i.idx]=guessCat(i.base,'exp')}
+ return list}
+function drawStatement(){const c=card(ST.cid),P=stmtPlan(),cr=ST.items.filter(i=>i.credit).length;const nNew=P.filter(p=>!p.dup).length,nFut=P.reduce((s,p)=>s+p.fut.length,0),nInst=P.filter(p=>p.inst).length,nNot=P.filter(p=>p.byNotif).length;
  const months=[];for(let i=-3;i<=3;i++)months.push(addM(invoiceFor(c,today()),i));if(!months.includes(ST.inv))months.push(ST.inv);
- const futTot=P.reduce((s,p)=>s+p.fut.length*p.amount,0);
+ const futTot=P.reduce((s,p)=>s+p.fut.length*p.amount,0),newTot=P.filter(p=>!p.dup).reduce((s,p)=>s+p.amount,0),all=P.reduce((s,p)=>s+p.amount,0);
+ const cats=D.cats.filter(x=>x.kind==='exp').map(x=>[x.id,x.name]);
  $('#impprev').innerHTML=`<label class="f"><span>Esta é a fatura de</span><select id="stinv">${opts(months.sort().map(m=>[m,mName(m)+' (vence '+fmtD(invDates(c,m).due)+')']),ST.inv)}</select></label>
- <div class="tot3" style="margin-bottom:10px"><div><span class="lbl">Compras novas</span><b>${nNew}</b></div><div><span class="lbl">Parcelados</span><b>${nInst}</b></div><div><span class="lbl">Parcelas futuras</span><b class="neg">${nFut}</b></div></div>
- ${nFut?`<p class="lbl">As parcelas que faltam somam ${BRL.format(futTot)} e serão lançadas nas faturas de ${mName(addM(ST.inv,1))} em diante.</p>`:''}
- <div class="scroll"><table class="prev">${P.map(p=>`<tr${p.dup&&!p.fut.length?' style="opacity:.45"':''}><td>${fmtD(p.date).slice(0,5)}</td><td>${esc(p.base)}${p.inst?` <span class="tag">${p.inst.n}/${p.inst.t}</span>`:''}${p.dup?' <span class="tag">já lançada</span>':''}${p.fut.length?`<br><small class="neg">+ ${p.fut.length} parcela${p.fut.length>1?'s':''} futura${p.fut.length>1?'s':''}</small>`:''}</td><td style="text-align:right;white-space:nowrap">${BRL.format(p.amount)}</td></tr>`).join('')}</table></div>
+ <div class="tot3" style="margin-bottom:10px"><div><span class="lbl">Compras novas</span><b>${nNew}</b></div><div><span class="lbl">Já lançadas</span><b>${P.length-nNew}</b></div><div><span class="lbl">Parcelas futuras</span><b class="neg">${nFut}</b></div></div>
+ <p class="lbl">Total das compras na fatura: <b>${BRL.format(all)}</b>${P.length-nNew?` · novas: ${BRL.format(newTot)}`:''}.${nNot?` ${nNot} já tinham entrado pelas notificações do celular e não serão duplicadas.`:''}${nFut?` As ${nFut} parcelas que faltam somam ${BRL.format(futTot)} e entram nas faturas de ${mName(addM(ST.inv,1))} em diante.`:''}</p>
+ <p class="lbl" style="margin:8px 0">Escolha a categoria de cada compra. Ao mudar uma, as outras do mesmo estabelecimento acompanham, e o app lembra nas próximas importações.</p>
+ <div class="stl">${P.map(p=>`<div class="str${p.dup?' dup':''}"><div class="sth"><span class="mut">${fmtD(p.date).slice(0,5)}</span><b>${esc(p.base)}</b><span class="am">${BRL.format(p.amount)}</span></div>
+  <div class="stm">${p.inst?`<span class="tag">${p.inst.n}/${p.inst.t}</span>`:''}${p.dup?`<span class="tag">${p.byNotif?'já lançada pela notificação':'já lançada'}</span>`:''}${p.fut.length?`<small class="neg">+ ${p.fut.length} parcela${p.fut.length>1?'s':''} futura${p.fut.length>1?'s':''}</small>`:''}
+  ${p.dup&&!p.fut.length?'':`<select data-stcat="${p.idx}" aria-label="Categoria de ${esc(p.base)}">${opts(cats,ST.cats[p.idx])}</select>`}</div></div>`).join('')}</div>
  ${cr?`<p class="lbl">${cr} pagamento${cr>1?'s':''}/crédito${cr>1?'s':''} da fatura ignorado${cr>1?'s':''}.</p>`:''}
  <label class="sw"><span>Lançar as parcelas que faltam nas próximas faturas</span><input type="checkbox" id="stfut" checked></label>
  ${nNew||nFut?`<button class="btn" style="width:100%" data-act="dostmt">Importar ${nNew} compra${nNew!==1?'s':''}${nFut?' e '+nFut+' parcela'+(nFut>1?'s':'')+' futura'+(nFut>1?'s':''):''}</button>`:'<p class="pos">Tudo desta fatura já está lançado.</p>'}`}
+function setStCat(idx,catId){const it=ST.items[idx];const k=normK(it.base);ST.items.forEach((x,i)=>{if(normK(x.base)===k)ST.cats[i]=catId});ST.manual=ST.manual||{};ST.manual[k]=catId;
+ document.querySelectorAll('[data-stcat]').forEach(s=>{const i=+s.dataset.stcat;if(normK(ST.items[i].base)===k)s.value=catId})}
 function doStatement(){const P=stmtPlan(),fut=$('#stfut')?.checked!==false,{cid,inv}=ST;let n=0,f=0;
- for(const p of P){const catId=guessCat(p.base,'exp');const base={kind:'exp',desc:p.base,catId,accId:'',cardId:cid,paid:false,tags:[],notes:'Importado da fatura'};
-  if(p.inst){const g=uid();if(!p.dup){D.tx.push({...base,id:uid(),amount:p.amount,date:p.date,invoice:inv,groupId:g,inst:{n:p.inst.n,t:p.inst.t},tags:[]});n++}
+ D.catRules=D.catRules||{};for(const k in ST.manual||{})D.catRules['exp:'+k]=ST.manual[k];
+ for(const p of P){const catId=ST.cats[p.idx]||guessCat(p.base,'exp');const base={kind:'exp',desc:p.base,catId,accId:'',cardId:cid,paid:false,tags:[],notes:'Importado da fatura'};
+  if(p.inst){const g=p.dupT?.groupId||uid();if(!p.dup){D.tx.push({...base,id:uid(),amount:p.amount,date:p.date,invoice:inv,groupId:g,inst:{n:p.inst.n,t:p.inst.t},tags:[]});n++}
+   else if(p.dupT&&!p.dupT.inst){p.dupT.inst={n:p.inst.n,t:p.inst.t};p.dupT.groupId=g;p.dupT.invoice=inv}
    if(fut)for(const x of p.fut){D.tx.push({...base,id:uid(),amount:p.amount,date:shiftD(p.date,x.k-p.inst.n),invoice:x.iv,groupId:g,inst:{n:x.k,t:p.inst.t},tags:[]});f++}}
-  else if(!p.dup){D.tx.push({...base,id:uid(),amount:p.amount,date:p.date,invoice:inv,tags:[]});n++}}
+  else if(!p.dup){D.tx.push({...base,id:uid(),amount:p.amount,date:p.date,invoice:inv,tags:[]});n++}
+  else if(p.dupT&&p.dupT.invoice!==inv){p.dupT.invoice=inv}}
  save();ST=null;toast(`${n} compras e ${f} parcelas futuras lançadas`);U.card=cid;U.inv=inv;go('cardv',true)}
 function restore(text){try{const d=JSON.parse(text);if(!d||!Array.isArray(d.tx)||!Array.isArray(d.accounts))throw 0;D=Object.assign(empty(),d);save();closeSheet();U.stack=[];U.view='home';render();toast('Backup restaurado')}catch(e){toast('Arquivo de backup inválido')}}
 
@@ -735,9 +756,10 @@ function parseNotif(raw){
  return{kind:inc?'inc':'exp',amount:Math.round(amount*100)/100,desc:desc||(inc?'Recebimento':'Compra'),date,last4,method,inst:inst>1&&inst<=48?inst:0}
 }
 
+function cardFinals(c){return String(c?.final||'').match(/\d{4}/g)||[]}
 function matchPay(p){/* escolhe cartão ou conta a partir do texto */
- if(p.kind==='exp'&&(p.method==='credito'||p.last4)){let c=p.last4&&D.cards.find(c=>c.final===p.last4);if(!c&&p.method==='credito'&&D.cards.length===1)c=D.cards[0];if(c)return'c:'+c.id}
- if(p.last4){const c=D.cards.find(c=>c.final===p.last4);if(c&&p.kind==='exp')return'c:'+c.id}
+ if(p.kind==='exp'&&(p.method==='credito'||p.last4)){let c=p.last4&&D.cards.find(c=>cardFinals(c).includes(p.last4));if(!c&&p.method==='credito'&&D.cards.length===1)c=D.cards[0];if(c)return'c:'+c.id}
+ if(p.last4){const c=D.cards.find(c=>cardFinals(c).includes(p.last4));if(c&&p.kind==='exp')return'c:'+c.id}
  return'a:'+(liveAccs()[0]?.id||'')}
 function formFromParsed(p,pendId){if(!liveAccs().length){toast('Cadastre uma conta primeiro');return}
  txForm(null,{kind:p.kind});F.amount=p.amount;F.desc=p.desc;F.date=p.date;F.pay=matchPay(p);F.catId=guessCat(p.desc,p.kind);
@@ -830,6 +852,7 @@ function mergeInto(local,remote){/* une por id; nuvem prevalece; categorias igua
   const b={};for(const k in out.budgets)b[remap[k]||k]=out.budgets[k];out.budgets=b}
  for(const c of COLS){const m=new Map((out[c]||[]).map(x=>[x.id,x]));for(const x of remote[c]||[])m.set(x.id,x);out[c]=[...m.values()]}
  if(remote.meta?.budgets)out.budgets=Object.assign({},out.budgets,remote.meta.budgets);
+ if(remote.meta?.catRules)out.catRules=Object.assign({},out.catRules||{},remote.meta.catRules);
  return out}
 async function startSync(){SYNC='syncing';render();try{
  const remote={};for(const c of COLS){const s=await uref().collection(c).get();remote[c]=s.docs.map(d=>d.data())}
@@ -839,7 +862,7 @@ async function startSync(){SYNC='syncing';render();try{
  if(!local&&remoteEmpty){local=baseData();local.accounts.push({id:uid(),name:'Carteira',type:'Dinheiro',initial:0,color:'#8a6d3b'})}
  const keep=D?{hide:D.hide,rem:D.rem,auto:D.auto,askedPerm:D.askedPerm}:{};
  D=Object.assign(mergeInto(local,remote),keep);
- LAST={};for(const c of COLS){LAST[c]={};for(const x of remote[c])LAST[c][x.id]=JSON.stringify(x)}LAST.meta=JSON.stringify(remote.meta?.budgets||{});
+ LAST={};for(const c of COLS){LAST[c]={};for(const x of remote[c])LAST[c][x.id]=JSON.stringify(x)}LAST.meta=JSON.stringify({budgets:remote.meta?.budgets||{},catRules:remote.meta?.catRules||{}});
  SYNC='on';syncErr='';saveLocal();await pushNow();subscribe();lastSync=Date.now();render();toast('Sincronização ativa')}
  catch(e){SYNC='err';syncErr=(/permission/i.test(e?.message||'')?'sem permissão no banco de dados':'falha ao sincronizar')+' ['+(e?.code||'')+': '+(e?.message||'')+']';console.error(e);render()}}
 function saveLocal(){const s=JSON.stringify(D);try{localStorage.setItem(KEY,s)}catch(e){}if(Pref)Pref.set({key:KEY,value:s}).catch(()=>{});schedLater()}
@@ -850,18 +873,18 @@ function subscribe(){stopSyncListeners();
    if(d.type==='removed'){D[c]=D[c].filter(y=>y.id!==id);delete LAST[c][id];ch=true}
    else{const js=JSON.stringify(x);if(LAST[c][id]===js)continue;const i=D[c].findIndex(y=>y.id===id);if(i>=0)D[c][i]=x;else D[c].push(x);LAST[c][id]=js;ch=true}}
   if(ch){lastSync=Date.now();saveLocal();renderLater()}},e=>{SYNC='err';syncErr=e.message;render()}));
- UNSUB.push(uref().collection('meta').doc('main').onSnapshot(s=>{if(s.metadata.hasPendingWrites||!s.exists)return;const b=s.data().budgets||{};const js=JSON.stringify(b);if(js===LAST.meta)return;D.budgets=b;LAST.meta=js;saveLocal();renderLater()}))}
+ UNSUB.push(uref().collection('meta').doc('main').onSnapshot(s=>{if(s.metadata.hasPendingWrites||!s.exists)return;const m=s.data();const o={budgets:m.budgets||{},catRules:m.catRules||{}};const js=JSON.stringify(o);if(js===LAST.meta)return;D.budgets=o.budgets;D.catRules=o.catRules;LAST.meta=js;saveLocal();renderLater()}))}
 function stopSyncListeners(){UNSUB.forEach(f=>{try{f()}catch(e){}});UNSUB=[]}
 function pushLater(){if(SYNC!=='on')return;clearTimeout(pushT);pushT=setTimeout(pushNow,700)}
 async function pushNow(){if(SYNC!=='on'||!LAST||!USER)return;const ops=[];
  for(const c of COLS){const seen=new Set();for(const x of D[c]){seen.add(x.id);const js=JSON.stringify(x);if(LAST[c][x.id]!==js)ops.push(['set',c,x.id,clean(x),js])}
   for(const id in LAST[c])if(!seen.has(id))ops.push(['del',c,id])}
- const bj=JSON.stringify(D.budgets||{});if(bj!==LAST.meta)ops.push(['meta',bj]);
+ const bj=JSON.stringify({budgets:D.budgets||{},catRules:D.catRules||{}});if(bj!==LAST.meta)ops.push(['meta',bj]);
  if(!ops.length)return;
  try{for(let i=0;i<ops.length;i+=400){const b=FDB.batch();for(const o of ops.slice(i,i+400)){
    if(o[0]==='set'){b.set(uref().collection(o[1]).doc(o[2]),o[3]);LAST[o[1]][o[2]]=o[4]}
    else if(o[0]==='del'){b.delete(uref().collection(o[1]).doc(o[2]));delete LAST[o[1]][o[2]]}
-   else{b.set(uref().collection('meta').doc('main'),{budgets:JSON.parse(o[1])},{merge:true});LAST.meta=o[1]}}
+   else{b.set(uref().collection('meta').doc('main'),JSON.parse(o[1]));LAST.meta=o[1]}}
   await b.commit()}lastSync=Date.now()}catch(e){syncErr=e.message;toast('Falha ao sincronizar: '+e.message)}}
 V.sync=()=>{if(!SYNC_OK)return`<section class="card"><h2>Sincronização ainda não configurada</h2><p class="lbl">Esta versão ainda não está ligada ao seu projeto Firebase. Assim que a configuração for adicionada, você poderá entrar com Google aqui.</p></section>`;
  if(SYNC==='on')return`<section class="card"><h2>Sincronização ativa</h2><p style="margin:0 0 6px">Conta: <b>${esc(USER?.email||'')}</b></p><p class="lbl" style="margin-bottom:14px">Tudo o que você lança aqui aparece no ${CAP?'painel do computador':'app do celular'} em segundos. Sem internet, as mudanças ficam guardadas e sobem quando a conexão voltar.${lastSync?' Última atualização: '+new Date(lastSync).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.':''}</p><button class="btn alt" data-act="signout">Sair desta conta</button></section>
@@ -936,7 +959,7 @@ document.addEventListener('click',e=>{
  case'saveacc':{const n=$('#aname').value.trim();if(!n)return toast('Dê um nome à conta');const o={name:n,type:$('#atype').value,initial:r2(parseBR($('#ainit').value)||0),color:pickedColor};if(id){Object.assign(acc(id),o,{archived:$('#aarch')?.checked||false})}else D.accounts.push({id:uid(),...o});save();closeSheet();render();break}
  case'delacc':{if(D.tx.some(t=>t.accId===id||t.toId===id)){toast('Conta com lançamentos: use "Arquivar"');break}confirmBox('A conta será excluída.','dodelacc',id);break}
  case'dodelacc':D.accounts=D.accounts.filter(a=>a.id!==id);save();closeSheet();render();break;
- case'savecard':{const n=$('#cname').value.trim();if(!n)return toast('Dê um nome ao cartão');const cl=Math.min(31,Math.max(1,+$('#cclose').value||1)),du=Math.min(31,Math.max(1,+$('#cdue').value||10));const o={name:n,limit:r2(parseBR($('#climit').value)||0),close:cl,due:du,accId:$('#cacc').value,final:($('#cfinal').value.match(/\d{4}/)||[''])[0],color:pickedColor};
+ case'savecard':{const n=$('#cname').value.trim();if(!n)return toast('Dê um nome ao cartão');const cl=Math.min(31,Math.max(1,+$('#cclose').value||1)),du=Math.min(31,Math.max(1,+$('#cdue').value||10));const o={name:n,limit:r2(parseBR($('#climit').value)||0),close:cl,due:du,accId:$('#cacc').value,final:($('#cfinal').value.match(/\d{4}/g)||[]).join(', '),color:pickedColor};
   if(id){const c=card(id);const ch=c.close!==cl||c.due!==du;Object.assign(c,o);if(ch)D.tx.filter(t=>t.cardId===id&&t.kind==='exp'&&!t.inst).forEach(t=>t.invoice=invoiceFor(c,t.date))}else D.cards.push({id:uid(),...o});save();closeSheet();render();break}
  case'delcard':confirmBox('O cartão e todos os lançamentos e pagamentos dele serão excluídos.','dodelcard',id);break;
  case'dodelcard':D.cards=D.cards.filter(c=>c.id!==id);D.tx=D.tx.filter(t=>t.cardId!==id);D.recs=D.recs.filter(r=>r.cardId!==id);save();closeSheet();render();break;
@@ -972,6 +995,7 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.id==='impfile'||t.id==='restfile'){const f=t.files?.[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const txt=String(rd.result);if(t.id==='restfile'){restore(txt);return}const rows=/<OFX|<STMTTRN/i.test(txt)?parseOFX(txt):parseCSV(txt);if(!rows.length){$('#impprev').innerHTML='<p class="neg">Não encontrei lançamentos nesse arquivo.</p>';return}showImport(rows)};rd.readAsText(f,/\.ofx$/i.test(f.name)?'windows-1252':'utf-8')}
  else if(t.id==='impacc'){U.impT=t.value;IMP=null;ST=null;render()}
  else if(t.id==='stinv'&&ST){ST.inv=t.value;drawStatement()}
+ else if(t.dataset.stcat!==undefined&&ST){setStCat(+t.dataset.stcat,t.value)}
  else if(t.id==='capfile'&&t.files?.[0])ocrBlob(t.files[0]);
  else if(['remon','remdays','remhour'].includes(t.id)){D.rem={on:$('#remon').checked,days:+$('#remdays').value,hour:+$('#remhour').value};save();if(D.rem.on&&LN)LN.requestPermissions().then(()=>{permStatus();scheduleReminders()});toast('Avisos atualizados')}
  else if(t.id==='lalert')BW?.configure({alert:t.checked});
