@@ -279,6 +279,7 @@ main[data-v=rep] svg[aria-label^=Linha]{display:block;margin:auto}.pj .bar{margi
 @media(min-width:1000px) and (max-width:1240px){main.desk{grid-template-columns:repeat(2,minmax(0,1fr))}main.desk>.s2{grid-column:1/-1}}
 
 </style>
+<script src="lib/capacitor.js"></script>
 <script src="lib/pdf.min.js"></script>
 <script src="firebase-config.js"></script>
 <script>
@@ -313,7 +314,7 @@ let D=null,canStore=true;
 const U={view:'home',month:ym(today()),stack:[],f:{k:'all',acc:'',cat:'',q:''},card:null,inv:null,catKind:'exp',repN:6};
 function load(){try{const s=localStorage.getItem(KEY);return s?JSON.parse(s):null}catch(e){canStore=false;return null}}
 const CAP=!!window.Capacitor?.isNativePlatform?.();
-const P=n=>CAP?window.Capacitor.registerPlugin(n):null;
+const P=n=>{if(!CAP)return null;try{const C=window.Capacitor;return C.registerPlugin?C.registerPlugin(n):(C.Plugins&&C.Plugins[n])||null}catch(e){return null}};
 const Pref=P('Preferences'),LN=P('LocalNotifications'),BW=P('BankWatch'),FS=P('Filesystem'),SH=P('Share'),APP=P('App');
 function save(){if(!D)return;const s=JSON.stringify(D);try{localStorage.setItem(KEY,s);canStore=true}catch(e){canStore=!!CAP}if(Pref)Pref.set({key:KEY,value:s}).catch(()=>{});schedLater();pushLater()}
 const empty=()=>({v:1,accounts:[],cards:[],cats:[],tx:[],recs:[],budgets:{},goals:[],hide:false,sample:false,rem:{on:true,days:1,hour:9},auto:{mode:'review'}});
@@ -923,7 +924,8 @@ async function permStatus(){const el=$('#permbox');if(!el||!LN)return;const p=aw
 V.inbox=()=>{if(!PEND.length)return`<section class="card"><p class="empty">Nenhuma movimentação esperando revisão.</p><button class="btn alt" data-act="goto" data-v="auto">Configurar leitura automática</button></section>`;
  const items=[...PEND].reverse();return`<div class="btns"><button class="btn" data-act="pendall">Lançar todas</button><button class="btn alt" data-act="pendclear">Descartar todas</button></div><section class="card">${items.map(it=>{const p=parseNotif(it.text);const dt=new Date(it.time);return`<div class="goal"><p class="lbl">${esc(it.app)} · ${dt.toLocaleDateString('pt-BR')} ${pad(dt.getHours())}:${pad(dt.getMinutes())}</p><p style="margin:4px 0 8px;font-size:14px">${esc(it.text)}</p>${p?`<p style="margin:0 0 10px"><b class="${p.kind==='inc'?'pos':'neg'}">${p.kind==='inc'?'+':'−'} ${BRL.format(p.amount)}</b> · ${esc(p.desc)}${p.inst?` · ${p.inst}x`:''}${p.last4?` · final ${esc(p.last4)}`:''}</p>`:'<p class="neg" style="margin:0 0 10px">Não encontrei o valor.</p>'}<div class="btns"><button class="btn sm" data-act="pendone" data-id="${esc(it.id)}">${p?'Conferir e lançar':'Lançar manualmente'}</button><button class="btn sm alt" data-act="pendskip" data-id="${esc(it.id)}">Descartar</button><button class="btn sm alt" data-act="pendign" data-id="${esc(it.id)}">Ignorar ${esc(it.app)}</button></div></div>`}).join('')}</section>`};
 
-function nativeInit(){
+function nativeInit(){try{nativeInit_()}catch(e){console.error(e)}}
+function nativeInit_(){
  document.documentElement.classList.add('native');
  refreshPending();handleShared();scheduleReminders();
  BW?.addListener('shared',()=>handleShared());
