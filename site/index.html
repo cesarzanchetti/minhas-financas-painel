@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d7680">
+<meta name="theme-color" content="#12161C">
 <title>Minhas finanças</title>
 <meta name="claude:search" content="Aplicativo de controle de finanças pessoais para celular, no estilo de apps de orçamento como Organizze e Mobills. A pessoa registra receitas, despesas e transferências, acompanha contas e faturas de cartão de crédito, define orçamentos por categoria e metas de economia e vê relatórios em gráficos. Interface móvel com navegação inferior, botão flutuante de novo lançamento, fundo rosado claro com destaques em verde-azulado e vinho.">
 <style>
@@ -208,6 +208,33 @@ main[data-v=rep] svg[aria-label^=Linha]{display:block;margin:auto}.pj .bar{margi
 @font-face{font-family:Manrope;src:url(fonts/manrope-700.woff2) format("woff2");font-weight:700;font-display:swap}
 @font-face{font-family:Manrope;src:url(fonts/manrope-800.woff2) format("woff2");font-weight:800;font-display:swap}
 .greet,.newbtn,.dk{display:none}
+/* tema Noturno em todas as telas */
+:root,:root[data-theme]{color-scheme:dark;--bg:#0D1015;--sf:#161B22;--sf2:#1C222A;--ink:#EDEFF2;--mut:#8A93A0;--line:#1F252D;--tl:#4FE0C1;--cl:#FF8A73;--am:#F5B94A;--hd:#12161C;--bt:#4FE0C1;--bt2:#FF6B57;--ok:#4FE0C1}
+body{font-family:Manrope,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2,h3,.big,.welcome h2{font-family:Manrope,system-ui,sans-serif}
+.top{background:#12161C;color:var(--ink);border-bottom:1px solid var(--line)}.top .ib:hover{background:#1C222A}
+.card,.hero,.group,.tot3>div,.quick .btn{background:var(--sf);border:1px solid var(--line)}
+.card,.hero{border-radius:18px}
+.card h2{color:var(--ink)}
+.duo>div{background:var(--sf2)}
+.filters select,.filters input,.f input,.f select,.f textarea{background:var(--sf2);border-color:var(--line);color:var(--ink)}
+.note{background:#1D2A2A}
+.seg{background:var(--sf)}.seg button{color:var(--mut)}.seg button.on{background:#232A33;color:var(--ink);box-shadow:none}
+.seg.k button.on[data-v=exp]{background:var(--bt2);color:#0D1015}.seg.k button.on[data-v=inc]{background:var(--tl);color:#0D1015}.seg.k button.on[data-v=tr]{background:var(--ink);color:#0D1015}
+.btn{color:#0D1015;font-weight:700}.btn.alt{background:#232A33;color:var(--ink)}.btn.red{color:#0D1015}
+.chk.on{color:#0D1015}.chk{border-color:#3A424D}
+.bar{background:#232A33}
+.fab{background:var(--tl);color:#0D1015;box-shadow:0 6px 20px rgb(79 224 193/.25)}
+.nav{background:#12161C;border-top:1px solid var(--line)}.nav button.on{color:var(--tl)}
+.badge{background:var(--bt2);color:#0D1015}
+.sheet{background:var(--sf);border:1px solid var(--line);border-bottom:0}.ov{background:rgb(0 0 0/.6)}
+.chip{background:var(--sf2);border-color:var(--line)}.chip.on{border-color:var(--tl);color:var(--tl)}
+.welcome{background:#161B22;border:1px solid var(--line)}.welcome .btn{background:var(--tl);color:#0D1015}.welcome .btn.alt{background:#232A33;color:var(--ink)}
+.feat div{background:var(--sf);border:1px solid var(--line)}
+.toast{background:var(--ink);color:#0D1015}
+.yr th:first-child,.yr td:first-child{background:var(--sf)}
+.tag{background:var(--sf2)}
+.dt{background:var(--sf2)}
 @media(min-width:1000px){
  :root,:root[data-theme]{color-scheme:dark;--bg:#0D1015;--sf:#161B22;--sf2:#1C222A;--ink:#EDEFF2;--mut:#8A93A0;--line:#1F252D;--tl:#4FE0C1;--cl:#FF8A73;--am:#F5B94A;--hd:#12161C;--bt:#4FE0C1;--bt2:#FF6B57;--ok:#4FE0C1}
  body{font:15px/1.5 Manrope,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
