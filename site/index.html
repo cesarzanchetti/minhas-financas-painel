@@ -44,6 +44,7 @@ h1,h2,h3{line-height:1.1;margin:0}
   <button class="ib" id="back" data-act="back" aria-label="Voltar" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
   <div class="greet"><b id="gname">Olá!</b><small id="gdate"></small></div>
   <h1 id="title">Minhas finanças</h1>
+  <button class="btn newbtn alt micbtn" data-act="voice" aria-label="Lançar por voz"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Falar</button>
   <button class="btn newbtn" data-act="new"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Novo lançamento</button>
   <button class="pbtn" id="pbtn" data-act="profiles" aria-label="Trocar de perfil"></button>
   <button class="ib" data-act="hide" id="eye" aria-label="Ocultar valores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
@@ -93,7 +94,9 @@ main{padding:14px 14px 84px;display:grid;gap:14px}
 .btns .btn{flex:1}
 .tag{display:inline-block;background:var(--bg);border-radius:20px;padding:1px 8px;font-size:12px;margin-left:4px}
 .over{color:var(--cl);font-weight:700}
-.quick{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.quick .btn{padding:10px 6px;font-size:14px;flex-direction:column;gap:4px;line-height:1.2}
+.mic-on{width:84px;height:84px;border-radius:50%;background:var(--tl);margin:18px auto;animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{transform:scale(.85);opacity:.6}}
 .quick .btn{background:var(--sf);color:var(--ink);display:flex;align-items:center;justify-content:center;gap:8px}
 .quick svg{width:20px;height:20px;color:var(--tl);flex:none}
 .spin{width:34px;height:34px;border:4px solid var(--line);border-top-color:var(--tl);border-radius:50%;animation:rot 1s linear infinite;margin:14px auto}@keyframes rot{to{transform:rotate(360deg)}}
@@ -259,7 +262,7 @@ h1,h2,h3,.big,.welcome h2{font-family:Manrope,system-ui,sans-serif}
  .top .row{max-width:1320px;margin:0 auto;gap:14px}
  .greet{display:grid;flex:1;order:1;line-height:1.2}.greet small{color:var(--mut);font-size:14px;order:-1}.greet b{font-size:28px;font-weight:800;letter-spacing:-.3px}
  #back{order:0}.top .ib{color:var(--ink)}.top .ib:hover{background:#1C222A}
- .pbtn{order:4}#eye{order:4}.newbtn{display:inline-flex;order:5;align-items:center;gap:8px;min-height:46px;padding:11px 20px;border-radius:12px;font-size:14px;font-weight:700}
+ .pbtn{order:4}#eye{order:4}.micbtn{order:5}.newbtn{display:inline-flex;order:5;align-items:center;gap:8px;min-height:46px;padding:11px 20px;border-radius:12px;font-size:14px;font-weight:700}
  .month{position:static;order:3;margin:0;background:var(--sf);border-radius:12px;padding:3px;border:0}
  .month b{min-width:140px;font-size:14px;font-weight:700}.month .ib{width:38px;height:38px;border-radius:9px}
  .top h1.dh{display:none}.top h1.dv{font-size:26px;font-weight:800;color:var(--ink);flex:1;order:1}
@@ -488,7 +491,7 @@ function dashHome(){const m=U.month,s=summary(m),t=today();let h='';
  if(PEND.length)h+=`<section class="card dk"><p class="dkt">Movimentações detectadas</p><p>${PEND.length} aguardando revisão.</p><button class="btn sm" data-act="goto" data-v="inbox">Revisar</button></section>`;
  return h}
 /* ---------- telas ---------- */
-const QUICK_=()=>`<div class="quick">${CAP?`<button class="btn" data-act="cap-img"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>Lançar por print</button>`:'<button class="btn" data-act="goto" data-v="imp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Importar extrato ou fatura</button>'}<button class="btn" data-act="cap-txt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Colar notificação</button></div>`;
+const QUICK_=()=>`<div class="quick"><button class="btn" data-act="voice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Falar</button>${CAP?`<button class="btn" data-act="cap-img"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>Lançar por print</button>`:'<button class="btn" data-act="goto" data-v="imp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Importar extrato ou fatura</button>'}<button class="btn" data-act="cap-txt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Colar notificação</button></div>`;
 const V={};
 V.home=()=>{if(isDesk())return dashHome();const m=U.month,s=summary(m),t=today();
  const lim=addDays(t,7);
@@ -863,6 +866,59 @@ function doStatement(){const P=stmtPlan(),fut=$('#stfut')?.checked!==false,{cid,
 function restore(text){try{const d=JSON.parse(text);if(!d||!Array.isArray(d.tx)||!Array.isArray(d.accounts))throw 0;D=Object.assign(empty(),d);save();closeSheet();U.stack=[];U.view='home';render();toast('Backup restaurado')}catch(e){toast('Arquivo de backup inválido')}}
 
 
+
+/* ---------- lançamento por voz ---------- */
+const NUMW={zero:0,um:1,uma:1,dois:2,duas:2,'três':3,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,quatorze:14,catorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90,cem:100,cento:100,duzentos:200,trezentos:300,quatrocentos:400,quinhentos:500,seiscentos:600,setecentos:700,oitocentos:800,novecentos:900};
+/* troca números por extenso simples ("cinquenta e dois") por dígitos */
+function wordsToDigits(s){return s.replace(/\b((?:(?:zero|um|uma|dois|duas|tr[eê]s|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzentos|trezentos|quatrocentos|quinhentos|seiscentos|setecentos|oitocentos|novecentos|mil)(?:\s+e\s+|\s+)?)+)\b/gi,m=>{const ws=m.toLowerCase().split(/\s+e\s+|\s+/).filter(Boolean);if(ws.length===1&&/^(um|uma)$/.test(ws[0]))return m;let tot=0,cur=0,ok=false;for(const w of ws){if(w==='mil'){cur=(cur||1)*1000;tot+=cur;cur=0;ok=true}else if(w in NUMW){cur+=NUMW[w];ok=true}else return m}return ok?' '+(tot+cur)+' ':m})}
+function parseVoice(raw,ctx){let s=' '+String(raw||'').toLowerCase().replace(/r\$\s?/g,' ').replace(/\s+/g,' ')+' ';s=wordsToDigits(s);
+ /* parcelas e dia saem antes de procurar o valor */
+ const pm=s.match(/em\s+(\d{1,2})\s*(?:vezes|x|parcelas)|(\d{1,2})\s*(?:vezes|x)(?![\p{L}])/u);let inst=0,used=[],w=s;if(pm){inst=+(pm[1]||pm[2]);used.push(pm[0]);w=w.replace(pm[0],' ')}
+ const dm0=w.match(/(?<![\p{L}])dia\s+(\d{1,2})(?!\d)/u);if(dm0)w=w.replace(dm0[0],' ');
+ /* valor: prefere o que tem centavos, "reais" ou R$; senão o maior número */
+ const re=/(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?(?:\s*(mil)(?![\p{L}]))?(?:\s*(reais|real|contos?|pila))?(?:\s+e\s+(\d{1,2})(?!\d)(?:\s*(centavos?))?)?/gu;
+ let best=null;for(const m of w.matchAll(re)){let v=Number(m[1].replace(/\./g,''));if(m[3])v*=1000;let c=0;if(m[2])c=Number(m[2].padEnd(2,'0'));else if(m[5]&&(m[4]||m[6]||!m[3])){c=m[5].length===1&&!m[6]?Number(m[5])*10:Number(m[5])}
+  const score=(m[2]||m[4]||m[6]||m[5]?2:0)+(/r\$/.test(String(raw).toLowerCase())?1:0);const val=v+c/100;if(!best||score>best.score||(score===best.score&&val>best.val))best={val,score,txt:m[0]}}
+ let amount=best?best.val:NaN;if(best)used.push(best.txt);
+ const kind=/\b(recebi|ganhei|entrou|caiu|recebimento|receita|sal[aá]rio|vendi|me pagou|me pagaram)\b/.test(s)?'inc':'exp';
+ /* data */
+ let date=today();if(/anteontem/.test(s))date=addDays(date,-2);else if(/\bontem\b/.test(s))date=addDays(date,-1);
+ const dm=s.match(/(?<![\p{L}])dia\s+(\d{1,2})(?!\d)/u);if(dm){const d=+dm[1],t=today();let y=+t.slice(0,4),mo=+t.slice(5,7);if(d>+t.slice(8)){mo--;if(!mo){mo=12;y--}}if(d>=1&&d<=31)date=y+'-'+pad(mo)+'-'+pad(d);used.push(dm[0])}
+ /* forma de pagamento: nome de cartão ou conta dito na frase */
+ const nrm=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');const ns=nrm(s);let pay='';
+ for(const c of ctx.cards||[]){const n=nrm(c.name).replace(/^cart[aã]o\s+/,'');if(n.length>=3&&ns.includes(n)){pay='c:'+c.id;used.push(c.name.toLowerCase())}}
+ if(!pay)for(const a of ctx.accounts||[]){const n=nrm(a.name);if(n.length>=3&&ns.includes(n)){pay='a:'+a.id;used.push(a.name.toLowerCase())}}
+ const method=/cr[eé]dito|cart[aã]o/.test(s)?'credito':/d[eé]bito|pix|dinheiro|esp[eé]cie|boleto/.test(s)?'debito':'';
+ if(!pay&&method==='credito'&&(ctx.cards||[]).length===1)pay='c:'+ctx.cards[0].id;
+ if(!pay&&/dinheiro|esp[eé]cie/.test(s)){const w=(ctx.accounts||[]).find(a=>/dinheiro|carteira/i.test(a.type+' '+a.name));if(w)pay='a:'+w.id}
+ /* categoria por palavra-chave ou nome da categoria */
+ const KW=[[/farm[aá]cia|rem[eé]dio|drogaria|m[eé]dico|consulta|exame|dentista|hospital/,'Saúde'],[/uber|99|t[aá]xi|gasolina|combust[ií]vel|posto|estacionamento|ped[aá]gio|[oô]nibus|metr[oô]|oficina/,'Transporte'],[/mercado|supermercado|feira|a[cç]ougue|hortifruti|atacad/,'Mercado'],[/restaurante|lanche|ifood|pizza|padaria|caf[eé]|almo[cç]o|jantar|hamb[uú]rguer|sorvete|bar\b/,'Alimentação'],[/\bluz\b|energia|[aá]gua|internet|telefone|celular|g[aá]s\b|tv a cabo|streaming/,'Contas e serviços'],[/ra[cç][aã]o|pet|veterin[aá]rio|banho e tosa|cachorro|gato/,'Pets'],[/aluguel|condom[ií]nio|iptu|reforma/,'Moradia'],[/cinema|netflix|spotify|show|viagem|passeio|jogo/,'Lazer'],[/escola|curso|faculdade|livro|mensalidade/,'Educação'],[/roupa|sapato|loja|shopping|presente|eletr[oô]nico|amazon|\btv\b|televis|geladeira|fog[aã]o|m[oó]vel|sof[aá]/,'Compras'],[/sal[aá]rio/,'Salário'],[/pr[oó]-?labore/,'Pró-labore'],[/vend/,'Vendas']];
+ let sc=s;for(const u of used)sc=sc.replace(u,' ');const nsc=nrm(sc);let catName='';for(const c of (ctx.cats||[]).filter(c=>c.kind===kind))if(nsc.includes(nrm(c.name))){catName=c.name;break}
+ if(!catName)for(const [re2,n] of KW)if(re2.test(sc)&&(ctx.cats||[]).some(c=>c.kind===kind&&c.name===n)){catName=n;break}
+ /* descrição: o que sobra sem números, verbos e conectivos */
+ let d=s;for(const u of used)d=d.replace(u,' ');
+ d=d.replace(/(?<![\p{L}])(gastei|paguei|comprei|compra|gasto|despesa|recebi|ganhei|entrou|caiu|lan[cç]a|lan[cç]ar|adiciona|adicionar|anota|anotar|coloca|colocar|hoje|ontem|anteontem|reais|real|centavos?|conto|contos|no|na|nos|nas|em|de|do|da|dos|das|com|o|a|os|as|um|uma|pelo|pela|pra|para|por|cart[aã]o|cr[eé]dito|d[eé]bito|pix|dinheiro|esp[eé]cie|vista|à|e|que|eu|foi|vezes|parcelas|x|mil|pro|pros)(?![\p{L}])/gu,' ').replace(/\d+([.,]\d+)?/g,' ').replace(/[^\p{L}\s'-]/gu,' ').replace(/\s+/g,' ').trim();
+ let desc=d?d.replace(/(^|\s)\S/g,c=>c.toUpperCase()):(catName||(kind==='inc'?'Recebimento':'Despesa'));
+ return{kind,amount:isNaN(amount)?0:Math.round(amount*100)/100,desc,date,pay,method,inst:inst>1&&inst<=48?inst:0,catName,raw:String(raw||'')}}
+
+function voiceCtx(){return{cards:D.cards,accounts:liveAccs(),cats:D.cats}}
+function formFromVoice(p){if(!liveAccs().length){toast('Cadastre uma conta primeiro');return}
+ txForm(null,{kind:p.kind});if(p.amount)F.amount=p.amount;F.desc=p.desc;F.date=p.date;
+ if(p.pay&&(p.kind==='exp'||p.pay.startsWith('a:')))F.pay=p.pay;else if(p.method==='debito')F.pay='a:'+liveAccs()[0].id;
+ const c=p.catName&&D.cats.find(x=>x.kind===p.kind&&x.name===p.catName);F.catId=c?c.id:guessCat(p.desc,p.kind);
+ if(p.inst>1&&p.kind==='exp'){F.rep='inst';F.n=p.inst;F.instMode='total'}if(F.pay.startsWith('c:'))F.paid=false;
+ drawForm();const s=$('#sheet h3');if(s)s.insertAdjacentHTML('afterend',`<p class="note" style="margin:0 0 12px;display:block">Você disse: <b>“${esc(p.raw)}”</b><br><span class="lbl">Confira e ajuste antes de salvar.${p.amount?'':' Não entendi o valor: digite-o.'}</span></p>`)}
+let REC=null;
+async function voiceInput(){
+ if(CAP&&BW){try{const r=await BW.listen({prompt:'Diga o gasto. Ex.: 45 reais de farmácia no Nubank'});const t=(r?.text||'').trim();if(t)formFromVoice(parseVoice(t,voiceCtx()))}catch(e){const m=e?.message||'';if(!/cancel/i.test(m))toast(m||'Não consegui ouvir')}return}
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast('Este navegador não aceita ditado. Use o Chrome ou o app do celular.');return}
+ if(REC){REC.stop();return}REC=new SR();REC.lang='pt-BR';REC.interimResults=false;REC.maxAlternatives=1;
+ openSheet(`<h3>Estou ouvindo…${X}</h3><div class="mic-on" aria-hidden="true"></div><p class="lbl" style="text-align:center">Diga o gasto, por exemplo: <b>“45 reais de farmácia ontem no Nubank”</b>.</p>`);
+ REC.onresult=e=>{const t=e.results[0][0].transcript;REC=null;formFromVoice(parseVoice(t,voiceCtx()))};
+ REC.onerror=e=>{REC=null;closeSheet();toast(e.error==='not-allowed'?'Permita o microfone no navegador':'Não consegui ouvir. Tente de novo.')};
+ REC.onend=()=>{if(REC){REC=null;if(!$('#ov').hidden&&$('#sheet h3')?.textContent.startsWith('Estou'))closeSheet()}};
+ try{REC.start()}catch(e){REC=null;closeSheet();toast('Não consegui usar o microfone')}}
+
 /* ---------- leitura de notificações e prints ---------- */
 let PEND=[];const await0=f=>{f().catch(()=>{})};
 function parseNotif(raw){
@@ -1106,6 +1162,7 @@ document.addEventListener('click',e=>{
  case'psave':{const n=$('#pname').value.trim();if(!n){toast('Dê um nome ao perfil');break}if(id){Object.assign(PROF.list.find(x=>x.id===id),{name:n,color:pickedColor});saveProf();pushProfiles();closeSheet();render()}else{const np={id:uid(),name:n,color:pickedColor};PROF.list.push(np);saveProf();pushProfiles();switchProfile(np.id)}break}
  case'pdel':{const p=PROF.list.find(x=>x.id===id);confirmBox(`O perfil ${esc(p?.name||'')} e todos os lançamentos, contas e cartões dele serão excluídos deste aparelho e da nuvem. Isso não pode ser desfeito.`,'dopdel',id,'Excluir perfil');break}
  case'dopdel':closeSheet();deleteProfile(id);break;
+ case'voice':voiceInput();break;
  case'close':closeSheet();break;
  case'back':U.view=U.stack.pop()||'home';render();break;
  case'goto':go(v,true);break;
