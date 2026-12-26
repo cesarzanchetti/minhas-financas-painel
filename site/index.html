@@ -144,6 +144,9 @@ main{padding:14px 14px 84px;display:grid;gap:14px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .chip{border:1.5px solid var(--line);background:var(--bg);border-radius:20px;padding:6px 12px;font-size:14px;min-height:36px}
 .chip.on{border-color:var(--tl);color:var(--tl);font-weight:700}
+.sugg{background:var(--sf2);border:1px solid var(--line);border-radius:12px;margin-top:4px;overflow:hidden}
+.sugg button{display:flex;justify-content:space-between;gap:10px;width:100%;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);padding:12px 14px;text-align:left;font:inherit;min-height:46px}
+.sugg button:first-child{border-top:0}.sugg button b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sugg button span{color:var(--mut);font-size:13px;flex:none}
 .sw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;margin-bottom:8px}
 .sw input{width:22px;height:22px;accent-color:var(--tl)}
 .toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--sf);padding:10px 18px;border-radius:24px;z-index:30;font-size:15px;max-width:90vw}
@@ -640,7 +643,7 @@ function drawForm(){const k=F.kind,isNew=F.isNew;
  if(isNew)h+=`<div class="seg k">${[['exp','Despesa'],['inc','Receita'],['tr','Transferência']].map(([v,l])=>`<button data-act="fkind" data-v="${v}" class="${k===v?'on':''}">${l}</button>`).join('')}</div>`;
  else if(F.kind==='pay')h+=`<p class="lbl" style="margin-bottom:10px">Pagamento da fatura de ${mName(F.invoice)} do cartão ${esc(card(F.cardId)?.name||'')}</p>`;
  h+=`<label class="f"><span>Valor (R$)</span><input id="xamt" class="amt ${k==='inc'?'pos':k==='exp'?'neg':''}" inputmode="decimal" placeholder="0,00" value="${numIn(F.amount)}" ${isNew?'autofocus':''}></label>`;
- if(F.kind!=='pay')h+=`<label class="f"><span>Descrição</span><input id="xdesc" list="dl" maxlength="80" value="${esc(F.desc)}" placeholder="${k==='exp'?'Ex.: Supermercado':k==='inc'?'Ex.: Salário':'Ex.: Guardar na poupança'}"><datalist id="dl">${descs.map(d=>`<option value="${esc(d)}">`).join('')}</datalist></label>`;
+ if(F.kind!=='pay')h+=`<label class="f"><span>Descrição</span><input id="xdesc" maxlength="80" autocomplete="off" autocapitalize="sentences" value="${esc(F.desc)}" placeholder="${k==='exp'?'Ex.: Supermercado':k==='inc'?'Ex.: Salário':'Ex.: Guardar na poupança'}"><div id="sugg" class="sugg" role="listbox" aria-label="Sugestões" hidden></div></label>`;
  h+=`<label class="f"><span>${onCard&&k==='exp'?'Data da compra':'Data'}</span><input id="xdate" type="date" value="${F.date}"></label><div class="chips" style="margin:-6px 0 12px"><button class="chip" data-act="qd" data-v="0">Hoje</button><button class="chip" data-act="qd" data-v="-1">Ontem</button></div>`;
  if(k==='tr')h+=`<div class="f2"><label class="f"><span>De</span><select id="xfrom">${opts(liveAccs().map(a=>[a.id,a.name]),F.accId)}</select></label><label class="f"><span>Para</span><select id="xto">${opts(liveAccs().map(a=>[a.id,a.name]),F.toId)}</select></label></div>`;
  else if(F.kind==='pay')h+=`<label class="f"><span>Pago com a conta</span><select id="xpacc">${opts(liveAccs().map(a=>[a.id,a.name]),F.accId)}</select></label>`;
@@ -655,6 +658,15 @@ function drawForm(){const k=F.kind,isNew=F.isNew;
  if(F.kind!=='pay')h+=`<label class="f"><span>Tags (separadas por vírgula)</span><input id="xtags" value="${esc(F.tags.join(', '))}" placeholder="Ex.: casa, viagem"></label><label class="f"><span>Observação</span><input id="xnotes" value="${esc(F.notes||'')}"></label>`;
  h+=`<div class="btns"><button class="btn" data-act="savetx">Salvar</button>${isNew?'':'<button class="btn red" data-act="deltx">Excluir</button>'}</div>`;
  openSheet(h)}
+
+/* sugestões de descrição (lista própria: a do Android aparece por cima da tela) */
+function descSuggest(q){const box=$('#sugg');if(!box||!F)return;q=String(q||'').trim();const nq=normK(q);if(q.length<2){box.hidden=true;box.innerHTML='';return}
+ const seen=new Map();const H=[...D.tx].reverse();const ql=q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ for(const t of H){if(t.kind!==F.kind||!t.desc)continue;const dl=t.desc.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');if(!dl.includes(ql)&&!normK(t.desc).startsWith(nq))continue;const k=normK(t.desc)||dl;
+  if(!seen.has(k))seen.set(k,{d:t.desc,c:t.catId,n:0,s:dl.startsWith(ql)?1:0});seen.get(k).n++}
+ const L=[...seen.values()].filter(x=>x.d.toLowerCase()!==q.toLowerCase()).sort((a,b)=>b.s-a.s||b.n-a.n).slice(0,5);
+ if(!L.length){box.hidden=true;box.innerHTML='';return}
+ box.innerHTML=L.map((x,i)=>`<button type="button" role="option" data-act="sugpick" data-i="${i}"><b>${esc(x.d)}</b><span>${esc(cat(x.c)?.name||'')}</span></button>`).join('');box.hidden=false;descSuggest.L=L}
 function readForm(){const g=id=>document.getElementById(id);if(g('xamt'))F.amount=parseBR(g('xamt').value);if(g('xdesc'))F.desc=g('xdesc').value.trim();if(g('xdate'))F.date=g('xdate').value;if(g('xpay'))F.pay=g('xpay').value;if(g('xcat'))F.catId=g('xcat').value;if(g('xfrom'))F.accId=g('xfrom').value;if(g('xto'))F.toId=g('xto').value;if(g('xpacc'))F.accId=g('xpacc').value;if(g('xpaid'))F.paid=g('xpaid').checked;if(g('xrep'))F.rep=g('xrep').value;if(g('xn'))F.n=parseInt(g('xn').value)||2;if(g('xim'))F.instMode=g('xim').value;if(g('xtags'))F.tags=g('xtags').value.split(',').map(s=>s.trim()).filter(Boolean);if(g('xnotes'))F.notes=g('xnotes').value.trim()}
 function saveTx(scope){readForm();const k=F.kind;
  if(!(F.amount>0))return toast('Informe um valor maior que zero');if(!F.date)return toast('Informe a data');
@@ -1163,6 +1175,7 @@ document.addEventListener('click',e=>{
  case'pdel':{const p=PROF.list.find(x=>x.id===id);confirmBox(`O perfil ${esc(p?.name||'')} e todos os lançamentos, contas e cartões dele serão excluídos deste aparelho e da nuvem. Isso não pode ser desfeito.`,'dopdel',id,'Excluir perfil');break}
  case'dopdel':closeSheet();deleteProfile(id);break;
  case'voice':voiceInput();break;
+ case'sugpick':{const x=descSuggest.L?.[+b.dataset.i];if(!x)break;readForm();F.desc=x.d;if(x.c&&cat(x.c))F.catId=x.c;drawForm();break}
  case'close':closeSheet();break;
  case'back':U.view=U.stack.pop()||'home';render();break;
  case'goto':go(v,true);break;
@@ -1229,7 +1242,8 @@ document.addEventListener('click',e=>{
  case'copyta':{const ta=$('#cta');navigator.clipboard?.writeText(ta.value).then(()=>toast('Copiado'),()=>{ta.select();toast('Selecione e copie')});break}
  }
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ov').hidden)closeSheet();if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-act=paid]')){e.preventDefault();e.target.click()}});
+document.addEventListener('focusout',e=>{if(e.target.id==='xdesc')setTimeout(()=>{const b=$('#sugg');if(b&&!b.contains(document.activeElement))b.hidden=true},180)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sugg')&&!$('#sugg').hidden){$('#sugg').hidden=true;return}if(e.key==='Escape'&&!$('#ov').hidden)closeSheet();if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-act=paid]')){e.preventDefault();e.target.click()}});
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='facc'){U.f.acc=t.value;render()}else if(t.id==='fcat'){U.f.cat=t.value;render()}
  else if(['xpay','xrep','xdate','xim'].includes(t.id)){readForm();drawForm()}
@@ -1247,7 +1261,7 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.id==='fwords'){FILT.words=t.value.split(',').map(s=>s.trim()).filter(Boolean);saveFilters();toast('Palavras salvas')}
 });
 document.addEventListener('focusout',e=>{const t=e.target;if(t.matches?.('input[inputmode=decimal]')&&t.value.trim()){const v=parseBR(t.value);if(!isNaN(v))t.value=v.toFixed(2).replace('.',',')}});
-let qT;document.addEventListener('input',e=>{if(e.target.id==='fq'){clearTimeout(qT);qT=setTimeout(()=>{U.f.q=e.target.value;render();const q=$('#fq');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}},300)}});
+let qT;document.addEventListener('input',e=>{if(e.target.id==='xdesc'){descSuggest(e.target.value);return}if(e.target.id==='fq'){clearTimeout(qT);qT=setTimeout(()=>{U.f.q=e.target.value;render();const q=$('#fq');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}},300)}});
 
 /* ---------- início ---------- */
 async function start(snap){try{const ps=await readStore(PKEY);if(ps){const o=JSON.parse(ps);if(o?.list?.length)PROF=o}}catch(e){}if(!PROF.list.find(x=>x.id===PROF.active))PROF.active=PROF.list[0].id;
