@@ -69,8 +69,8 @@ const card=(title,body,cls='')=>`<section class="card ${cls}"><h2>${title}</h2>$
 const empty=t=>`<div class="mut">${t}</div>`;
 const add=(f,ph,extra='',type='text')=>`<form class="add" data-f="${f}"><input name="t" type="${type}" placeholder="${ph}" aria-label="${ph}" required>${extra}<button class="pri" aria-label="Adicionar">+</button></form>`;
 function billsCard(){if(!user)return card('Contas a vencer',empty('Entre com o mesmo Google do Minhas finanças para ver as contas.'),'warn');
- const t=today(),L=billsFrom(fin.tx,fin.cards,t).filter(b=>b.date<=addDays(t,7));
- return card('Contas a vencer',L.map(b=>`<div class="row"><span>${esc(b.name)} · ${b.date<t?'venceu '+short(b.date):b.date===t?'hoje':short(b.date)}</span><b>${money(b.value)}</b></div>`).join('')||empty('Nada vencendo nos próximos 7 dias.'),'warn')}
+ const t=today(),L=billsFrom(fin.tx,fin.cards,t);
+ return card('Contas a vencer',L.map(b=>`<div class="row"><span>${esc(b.name)} · ${b.date<t?'venceu '+short(b.date):b.date===t?'hoje':short(b.date)}</span><b>${money(b.value)}</b></div>`).join('')||empty('Nada vencendo nos próximos 30 dias.'),'warn')}
 const tasksCard=d=>card('Tarefas do dia',tasks(d).map(x=>`<div class="row"><input type="checkbox" data-done="${x.id}" ${x.done?'checked':''} aria-label="Concluir"><span class="${x.done?'done':''}">${x.time?x.time+' · ':''}${esc(x.title)}${x.date<d?' (atrasada)':''}</span><button class="x" data-del="${x.id}" aria-label="Excluir">✕</button></div>`).join('')+add('task','Nova tarefa','<input name="h" type="time" aria-label="Horário">'));
 const agendaCard=d=>card('Agenda',cal.filter(e=>e.date===d).map(e=>`<div class="row"><span><b>${e.time||'Dia todo'}</b> · ${esc(e.title)}</span></div>`).join('')+(calToken?(cal.some(e=>e.date===d)?'':empty('Sem compromissos.'))+'<button data-a="sync">Atualizar</button>':user?'<button data-a="cal">Conectar Google Agenda</button>':empty('Entre para conectar a Google Agenda.')));
 function foodCards(d){const c=conf();return`<div class="two">
