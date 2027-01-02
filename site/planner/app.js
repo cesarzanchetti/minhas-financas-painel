@@ -25,11 +25,14 @@ function billsFrom(tx,cards,t){
  return out.sort((a,b)=>a.date.localeCompare(b.date))}
 
 /* ---------- dados do Planner ---------- */
+const CAP=!!window.Capacitor?.isNativePlatform?.();
+const plug=n=>{try{return CAP?window.Capacitor.registerPlugin(n):null}catch(e){return null}};
+const LN=plug('LocalNotifications'),GA=plug('Agenda'),FA=plug('FirebaseAuthentication'),APP=plug('App');
 const KEY='planner.v1',OWN='planner.owner';
 let items={},fin={tx:[],cards:[]},finOk={},user=null,db=null,view='inicio',sel=today(),cal=[],calToken=null,msg='',filter='',wmode='semana',skip={},undoFn=null;
 const ses=v=>{try{if(v===undefined){const j=JSON.parse(sessionStorage.getItem('planner.cal'));return j&&j.until>Date.now()?j.t:null}if(v)sessionStorage.setItem('planner.cal',JSON.stringify({t:v,until:Date.now()+55*6e4}));else sessionStorage.removeItem('planner.cal')}catch(e){return null}};
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
-try{items=JSON.parse(store(KEY))||{}}catch(e){}
+try{items=JSON.parse(store(KEY))||{};cal=JSON.parse(store('planner.agenda'))||[]}catch(e){}
 const local=()=>store(KEY,JSON.stringify(items));
 const col=n=>db.collection('users').doc(user.uid).collection(n);
 const fail=e=>{msg=/permission/i.test(e?.message||'')?'O banco recusou o acesso. Falta liberar o Planner nas regras do Firebase.':'Falha ao sincronizar: '+e.message;render()};
@@ -95,8 +98,10 @@ async function importDiary(f){try{const r=diaryItems(JSON.parse(await f.text()))
 
 /* ---------- Google Agenda (ponte com o Claude Duet) ---------- */
 const API='https://www.googleapis.com/calendar/v3/calendars/primary/events';
-async function api(path,opt={}){const r=await fetch(API+path,{...opt,headers:{Authorization:'Bearer '+calToken,'Content-Type':'application/json'}});
- if(r.status===401){calToken=null;ses('');throw new Error('a conexão expirou. Conecte de novo.')}
+/* no Android o acesso à Agenda é renovado sem perguntar de novo */
+async function calAccess(ask){if(!GA||!user)return false;try{const r=await GA.token({ask:!!ask,email:user.email||''});calToken=r.token;return true}catch(e){if(ask)throw new Error(/canceled|cancelado/i.test(e.message)?'conexão cancelada.':e.message);return false}}
+async function api(path,opt={},again){const r=await fetch(API+path,{...opt,headers:{Authorization:'Bearer '+calToken,'Content-Type':'application/json'}});
+ if(r.status===401){if(GA&&!again){const old=calToken;await GA.clear({token:old}).catch(()=>{});if(await calAccess())return api(path,opt,true)}calToken=null;ses('');throw new Error('a conexão expirou. Conecte de novo.')}
  if(!r.ok&&![404,409,410].includes(r.status)){const j=await r.json().catch(()=>({}));const m=j.error?.message||'erro '+r.status;throw new Error(/has not been used|disabled/.test(m)?'falta ativar a API da Agenda no projeto do Google. Se você acabou de ativar, espere alguns minutos.':m)}
  return r.status===204?{}:{...await r.json().catch(()=>({})),http:r.status}}
 /* id fixo evita evento duplicado: a Agenda aceita apenas 0-9 e a-v */
@@ -116,8 +121,9 @@ async function syncCal(){if(!calToken)return;try{
  /* conta já paga sai da Agenda */
  if(finOk.tx&&finOk.cards){const keep=new Set(B.map(b=>calId('bill'+b.id))),pre=calId('bill');for(const e of L)if(String(e.id).startsWith(pre)&&!keep.has(e.id))await api('/'+e.id,{method:'DELETE'})}
  cal=L.filter(e=>!String(e.id).startsWith('pl')&&e.start&&!readFood(e)).map(e=>{const s=e.start.dateTime?new Date(e.start.dateTime):null,f=e.end?.dateTime?new Date(e.end.dateTime):null;return{date:s?iso(s):e.start.date,time:s?pad(s.getHours())+':'+pad(s.getMinutes()):'',dur:s&&f?(f-s)/60000:60,title:e.summary||'Compromisso'}});
- msg='';later()}catch(e){calFail(e)}}
-async function connectCal(){const p=new firebase.auth.GoogleAuthProvider();p.addScope('https://www.googleapis.com/auth/calendar.events');
+ store('planner.agenda',JSON.stringify(cal));msg='';later()}catch(e){calFail(e)}}
+async function connectCal(){if(GA){try{await calAccess(true);store('planner.cal.on','1');await syncCal()}catch(e){calFail(e)}return}
+ const p=new firebase.auth.GoogleAuthProvider();p.addScope('https://www.googleapis.com/auth/calendar.events');
  try{const r=await firebase.auth().signInWithPopup(p);calToken=r.credential.accessToken;ses(calToken);await syncCal()}catch(e){calFail(e)}}
 
 /* ---------- peças ---------- */
@@ -206,7 +212,7 @@ function weekView(){const wk=wmode==='semana',a=monday(sel),b=addDays(a,6),EX=['
 
 /* ---------- metas e tudo ---------- */
 function goalsView(){return`<div class="cols">${of('goal').map(g=>{const S=g.steps||[],n=S.filter(s=>s.done).length;return`<div>${card(esc(g.title),`${n} de ${pl(S.length,'passo','passos')}`,`${tag(g.area)}${bar(n,S.length)}${S.map(s=>`<div class="row"><input type="checkbox" data-step="${s.id}" data-g="${g.id}" ${s.done?'checked':''} aria-label="${esc(s.t)}"><span class="t ${s.done?'done':''}">${esc(s.t)}</span><button class="x" data-sg="rm" data-g="${g.id}" data-s="${s.id}" aria-label="Excluir passo">✕</button></div>`).join('')}<form class="add" data-f="step" data-g="${g.id}"><input name="t" placeholder="Próximo passo" aria-label="Próximo passo" required><button class="pri" aria-label="Adicionar passo">+</button></form>`,`<button class="x" data-del="${g.id}" aria-label="Excluir meta">✕</button>`)}</div>`}).join('')}<div>${card('Nova meta','',`<form data-f="goal" style="display:grid;gap:12px"><label>O que você quer alcançar?<input name="t" required></label>${areaSel('')}<label>Primeiro passo<input name="s"></label><button class="pri">Criar meta</button></form>`)}</div></div>`}
-function allView(){const c=conf();return`<div class="cols"><div>${card('Atalhos','',`<button data-a="letter">Carta da semana</button><button data-a="year">Ano mês a mês</button><button data-a="late">Trazer tarefas atrasadas para hoje</button>`)}${diaryCard()}${card('Conta','',user?`<p>${esc(user.email||'Conectado')}</p>${calToken?'<button data-a="sync">Atualizar Google Agenda</button>':'<button data-a="cal">Conectar Google Agenda</button>'}<button data-a="out">Sair</button>`:'<button class="pri" data-a="in">Entrar com Google</button>')}</div><div>${card('Ajustes','',`<form data-f="config" style="display:grid;gap:12px"><label>Como quer ser chamado<input name="name" maxlength="30" value="${esc(myName())}"></label><div class="two"><label>Água por dia (ml)<input name="w" type="number" min="250" max="8000" value="${c.water}" required></label><label>Calorias (se não houver meta no Diário)<input name="k" type="number" min="800" max="8000" value="${c.kcal}" required></label></div><h3>Nomes das áreas</h3><div class="two">${AREAS.map(([k,n])=>`<label>${n}<input name="a_${k}" maxlength="18" value="${esc(areaName(k))}"></label>`).join('')}</div><button class="pri">Salvar</button></form>`)}</div></div>`}
+function allView(){const c=conf();return`<div class="cols"><div>${card('Atalhos','',`<button data-a="letter">Carta da semana</button><button data-a="year">Ano mês a mês</button><button data-a="late">Trazer tarefas atrasadas para hoje</button>`)}${diaryCard()}${card('Conta','',user?`<p>${esc(user.email||'Conectado')}</p>${calToken?'<button data-a="sync">Atualizar Google Agenda</button>':'<button data-a="cal">Conectar Google Agenda</button>'}<button data-a="out">Sair</button>`:'<button class="pri" data-a="in">Entrar com Google</button>')}</div><div>${card('Ajustes','',`<form data-f="config" style="display:grid;gap:12px"><label>Como quer ser chamado<input name="name" maxlength="30" value="${esc(myName())}"></label><div class="two"><label>Água por dia (ml)<input name="w" type="number" min="250" max="8000" value="${c.water}" required></label><label>Calorias (se não houver meta no Diário)<input name="k" type="number" min="800" max="8000" value="${c.kcal}" required></label></div><h3>Nomes das áreas</h3><div class="two">${AREAS.map(([k,n])=>`<label>${n}<input name="a_${k}" maxlength="18" value="${esc(areaName(k))}"></label>`).join('')}</div><button class="pri">Salvar</button></form>`)}${alertCard()}</div></div>`}
 
 /* ---------- desenho ---------- */
 const myName=()=>conf().name||(user?.displayName||'').split(' ')[0]||'';
@@ -218,12 +224,13 @@ const V={
  metas:()=>head2('Metas','Grandes planos em passos pequenos')+goalsView(),
  tudo:()=>head2('Tudo','Atalhos e ajustes')+allView()};
 function render(){
+ if(CAP)queueMicrotask(alerts);
  const f=document.activeElement?.closest?.('#app form');if(f&&render.bg&&[...f.querySelectorAll('input')].some(i=>i.value!==i.defaultValue))return;
  const o=$('[data-scroll]'),pos=o&&[o.scrollLeft,o.scrollTop];
  const all=filter;if(view!=='semana')filter='';$('#app').innerHTML=V[view]();filter=all;
  const n=$('[data-scroll]');if(n){if(pos)[n.scrollLeft,n.scrollTop]=pos;else{n.scrollLeft=n.scrollWidth>n.clientWidth?((toD(sel).getDay()+6)%7)*88:0}}
  $('#nav').innerHTML=[['inicio','Início'],['hoje','Hoje'],['semana','Semana'],['metas','Metas'],['tudo','Tudo']].map(([k,t])=>`<button data-view="${k}" class="${view===k?'cur':''}" ${view===k?'aria-current="page"':''}>${ic(k)}${t}</button>`).join('')}
-const later=()=>{render.bg=true;render();render.bg=false};
+const later=()=>{if(CAP)alerts();render.bg=true;render();render.bg=false};
 function showDlg(h){const d=$('#dlg');d.innerHTML=h;if(!d.open)d.showModal()}
 function taskForm(x){showDlg(`<form data-f="task" data-id="${x.id||''}"><h2>${x.id?'Editar tarefa':'Nova tarefa'}</h2><label>O quê<input name="t" value="${esc(x.title||'')}" required ${x.id?'':'autofocus'}></label><label>Dia<input name="d" type="date" value="${x.date}" required></label><div class="two"><label>Horário<input name="h" type="time" value="${x.time||''}"></label><label>Duração<select name="u">${[...new Set([15,30,45,60,90,120,180,240,x.dur||60])].sort((a,b)=>a-b).map(m=>`<option value="${m}" ${m===(x.dur||60)?'selected':''}>${m<60?m+' min':nf(m/60,1)+' h'}</option>`).join('')}</select></label></div>${areaSel(x.area||'')}<button class="pri">Salvar</button><div class="two"><button type="button" data-a="close">Cancelar</button>${x.id?`<button type="button" data-del="${x.id}">Excluir</button>`:''}</div></form>`)}
 const setStep=(gid,sid,done)=>{const g=items[gid];if(!g)return;put({...g,steps:(g.steps||[]).map(s=>s.id===sid?{...s,done,doneAt:done?today():''}:s)})};
@@ -262,9 +269,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,[role=but
   case'close':$('#dlg').close();break;
   case'letter':letter();break;case'year':year();break;
   case'late':{const L=of('task').filter(x=>!x.done&&x.date<today());L.forEach(x=>put({...x,date:today()},true));render();toast(L.length?pl(L.length,'tarefa veio','tarefas vieram')+' para hoje.':'Nenhuma tarefa atrasada.',L.length?()=>{L.forEach(x=>put(x,true));render()}:null);break}
-  case'in':firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(x=>{msg='Não foi possível entrar: '+x.message;render()});break;
-  case'out':calToken=null;ses('');cal=[];firebase.auth().signOut();break;
-  case'cal':connectCal();break;case'dpair':pairDiary();break;case'dcopy':navigator.clipboard.writeText(items.diary.code).then(()=>toast('Código copiado.')).catch(()=>toast('Não consegui copiar. Selecione o código e copie.'));break;case'sync':syncCal()}});
+  case'in':signIn().catch(x=>{msg='Não foi possível entrar: '+x.message;render()});break;
+  case'out':calToken=null;ses('');cal=[];store('planner.agenda','[]');store('planner.cal.on','');FA?.signOut().catch(()=>{});firebase.auth().signOut();break;
+  case'cal':connectCal();break;case'dpair':pairDiary();break;case'dcopy':navigator.clipboard.writeText(items.diary.code).then(()=>toast('Código copiado.')).catch(()=>toast('Não consegui copiar. Selecione o código e copie.'));break;case'sync':syncCal();break;case'aperm':askAlerts()}});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[role=button]')){e.preventDefault();e.target.click()}});
 document.addEventListener('input',e=>{if('energy'in e.target.dataset){const v=e.target.value;e.target.style.setProperty('--v',v+'%');$('#ev').textContent=v+'%';$('#et').textContent=eText(+v)}});
 document.addEventListener('change',e=>{const d=e.target.dataset,on=e.target.checked;
@@ -279,6 +286,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.datas
  if(f==='habit'&&t)put(newHabit(t,+v.g,guessArea(t)));
  if(f==='goal'&&t)put({id:uid(),type:'goal',title:t,area:v.area,steps:(v.s||'').trim()?[{id:uid(),t:v.s.trim(),done:false,doneAt:''}]:[]});
  if(f==='step'&&t){const g=items[e.target.dataset.g];put({...g,steps:[...(g.steps||[]),{id:uid(),t,done:false,doneAt:''}]})}
+ if(f==='avisos'){AV={on:!!v.on,dias:+v.dias,hora:v.hora||'08:00',resumo:v.resumo||'',antes:+v.antes};store('planner.avisos',JSON.stringify(AV));alSig='';toast('Avisos atualizados.');if(AV.on&&perm!=='granted')askAlerts();else alerts()}
  if(f==='config'){const names={};for(const[k,n]of AREAS)names[k]=(v['a_'+k]||'').trim()||n;put({id:'config',type:'config',water:+v.w,kcal:+v.k,name:(v.name||'').trim(),names});toast('Ajustes salvos.')}});
 /* arrastar tarefas na semana */
 document.addEventListener('dragstart',e=>{const b=e.target.closest?.('[data-edit]');if(b)e.dataTransfer.setData('text/plain',b.dataset.edit)});
@@ -290,15 +298,41 @@ const tip=e=>{const t=e.target.closest?.('[data-tip]'),p=$('#tip');p.hidden=!t;i
 document.addEventListener('pointermove',tip);document.addEventListener('pointerdown',tip);
 let lastDay=today(),lastSync=0;const auto=()=>{if(calToken&&!document.hidden&&Date.now()-lastSync>6e4){lastSync=Date.now();syncCal()}};setInterval(auto,3e5);document.addEventListener('visibilitychange',()=>{auto();if(!document.hidden&&today()!==lastDay){if(sel===lastDay)sel=today();lastDay=today();later()}});
 
-let stop=[];
+async function signIn(){if(!FA)return firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider());
+ const t=(await FA.signInWithGoogle({skipNativeAuth:true}))?.credential?.idToken;if(!t)throw new Error('login cancelado');return firebase.auth().signInWithCredential(firebase.auth.GoogleAuthProvider.credential(t))}
+
+/* ---------- avisos no celular ---------- */
+let AV={on:true,dias:1,hora:'08:00',resumo:'07:30',antes:15};try{AV={...AV,...JSON.parse(store('planner.avisos'))}}catch(e){}
+let ready={},alT,alBusy=false,alSig='',perm='';
+function alertList(now=new Date()){if(!AV.on)return[];const at=(d,t)=>new Date(d+'T'+t+':00'),L=[],t0=today(),B=bills();
+ const push=(w,title,body)=>{if(w>now)L.push({at:w,title,body})};
+ for(const b of B){if(b.date<t0)continue;if(AV.dias)push(at(addDays(b.date,-AV.dias),AV.hora),`${b.name} vence ${AV.dias===1?'amanhã':'em '+AV.dias+' dias'}`,`${money(b.value)}, no dia ${short(b.date)}`);push(at(b.date,AV.hora),b.name+' vence hoje',money(b.value))}
+ for(const x of of('task'))if(!x.done&&x.time)push(new Date(at(x.date,x.time)-AV.antes*6e4),x.title,AV.antes?`Às ${x.time}`:'Agora');
+ if(AV.resumo)for(const d of range(t0,14)){const b=B.filter(x=>x.date===d),t=of('task').filter(x=>!x.done&&(x.date===d||(d===t0&&x.date<d))),c=cal.filter(e=>e.date===d).sort((a,b)=>a.time<b.time?-1:1);if(!b.length&&!t.length&&!c.length)continue;
+  const P=[];if(b.length)P.push(`${pl(b.length,'conta','contas')} (${money(r2(b.reduce((s,x)=>s+x.value,0)))})`);if(t.length)P.push(pl(t.length,'tarefa','tarefas'));if(c.length)P.push(pl(c.length,'compromisso','compromissos'));
+  push(at(d,AV.resumo),'Seu dia',P.join(', ')+'. '+[...c.map(x=>(x.time?x.time+' ':'')+x.title),...t.map(x=>x.title)].slice(0,3).join('; '))}
+ return L.sort((a,b)=>a.at-b.at).slice(0,60)}
+function alerts(){if(!LN||!(ready.out||(ready.items&&ready.tx&&ready.cards)))return;clearTimeout(alT);alT=setTimeout(async()=>{if(alBusy)return alerts();alBusy=true;try{
+ const L=alertList(),sig=JSON.stringify(L);if(sig===alSig)return;
+ const p=await LN.checkPermissions();perm=p.display;if(perm!=='granted')return;
+ const old=(await LN.getPending()).notifications||[];if(old.length)await LN.cancel({notifications:old.map(n=>({id:n.id}))});
+ await LN.createChannel({id:'planner',name:'Avisos do Planner',importance:4,visibility:0});
+ if(L.length)await LN.schedule({notifications:L.map((n,i)=>({id:i+1,title:n.title,body:n.body,channelId:'planner',schedule:{at:n.at,allowWhileIdle:true}}))});
+ alSig=sig}catch(e){console.error(e)}finally{alBusy=false}},1500)}
+async function askAlerts(){if(!LN)return;perm=(await LN.requestPermissions()).display;alSig='';alerts();render()}
+const alertCard=()=>{if(!LN)return'';const op=(v,L)=>L.map(([k,n])=>`<option value="${k}" ${String(k)===String(v)?'selected':''}>${n}</option>`).join('');return card('Avisos no celular','',`${AV.on&&perm&&perm!=='granted'?'<p>Os avisos estão bloqueados.</p><button class="pri" data-a="aperm">Permitir avisos</button>':''}<form data-f="avisos" style="display:grid;gap:12px"><div class="row"><input type="checkbox" name="on" id="avon" ${AV.on?'checked':''}><label for="avon" class="t" style="font-size:16px;color:var(--ink)">Receber avisos</label></div><div class="two"><label>Resumo da manhã<input type="time" name="resumo" value="${AV.resumo}"></label><label>Hora das contas<input type="time" name="hora" value="${AV.hora}" required></label><label>Avisar contas<select name="dias">${op(AV.dias,[[0,'Só no dia'],[1,'1 dia antes'],[2,'2 dias antes'],[3,'3 dias antes'],[5,'5 dias antes']])}</select></label><label>Avisar tarefas<select name="antes">${op(AV.antes,[[0,'Na hora'],[5,'5 min antes'],[15,'15 min antes'],[30,'30 min antes'],[60,'1 h antes']])}</select></label></div><button class="pri">Salvar avisos</button></form>`)};
+if(LN){LN.checkPermissions().then(p=>{perm=p.display;if(perm.startsWith('prompt')&&!store('planner.asked')){store('planner.asked','1');askAlerts()}else if(view==='tudo')later()}).catch(()=>{});LN.addListener('localNotificationActionPerformed',()=>{view='hoje';sel=today();render();scrollTo(0,0)})}
+APP?.addListener('backButton',()=>{const d=$('#dlg');if(d.open)d.close();else if(view!=='inicio'){view='inicio';render();scrollTo(0,0)}else APP.exitApp()});
+
+let stop=[],GA_busy=false;
 if(window.firebase&&window.FIREBASE_CONFIG){firebase.initializeApp(window.FIREBASE_CONFIG);db=firebase.firestore();db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
- firebase.auth().onAuthStateChanged(u=>{stop.forEach(f=>f());stop=[];dStop?.();dStop=null;dCode='';user=u;finOk={};
+ firebase.auth().onAuthStateChanged(u=>{stop.forEach(f=>f());stop=[];dStop?.();dStop=null;dCode='';user=u;finOk={};ready={out:!u};
   if(u){/* o que foi anotado antes de entrar sobe para a conta */
    let mine=store(OWN)===''?{...items}:null;
-   stop.push(col('planner').onSnapshot(s=>{items={};s.forEach(d=>items[d.id]=d.data());
+   stop.push(col('planner').onSnapshot(s=>{items={};s.forEach(d=>items[d.id]=d.data());if(!s.metadata.fromCache||s.size)ready.items=true;
     if(mine&&!s.metadata.fromCache){const m=mine;mine=null;for(const id in m)if(!items[id])put(m[id],true)}
     if(mine)items={...mine,...items};else store(OWN,u.uid);local();watchDiary();later()},fail));
-   for(const c of['tx','cards'])stop.push(col(c).onSnapshot(s=>{fin[c]=s.docs.map(d=>d.data());if(!s.metadata.fromCache)finOk[c]=true;later();if(!calToken&&ses()&&finOk.tx&&finOk.cards){calToken=ses();syncCal()}},fail))}
+   for(const c of['tx','cards'])stop.push(col(c).onSnapshot(s=>{fin[c]=s.docs.map(d=>d.data());if(!s.metadata.fromCache||s.size)ready[c]=true;if(!s.metadata.fromCache)finOk[c]=true;later();if(!calToken&&finOk.tx&&finOk.cards){if(GA){if(store('planner.cal.on')&&!GA_busy){GA_busy=true;calAccess().then(ok=>ok&&syncCal()).finally(()=>GA_busy=false)}}else if(ses()){calToken=ses();syncCal()}}},fail))}
   else{calToken=null;fin={tx:[],cards:[]};if(store(OWN)){items={};local();try{localStorage.removeItem(OWN)}catch(e){}}}
   render()})}
 render();
