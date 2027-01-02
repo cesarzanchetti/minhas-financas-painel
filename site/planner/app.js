@@ -77,10 +77,19 @@ function diaryItems(j){if(j?.app!=='diario-do-prato'||!j.docs)throw new Error('f
  for(const d of D){if(!day.test(d.date))continue;
   if(d.type==='ex')ex[d.date]=(ex[d.date]||0)+num(d.kcal);
   if(d.type==='meal'&&Array.isArray(d.items))(by[d.date]??=[]).push({time:/^\d\d:\d\d$/.test(d.time)?d.time:'12:00',title:String(d.title||'Refeição').slice(0,80),raw:d.items.reduce((s,i)=>s+num(i.g)*num(i.k)/100,0)});
-  if(d.type==='water'){const o=items['water-'+d.date],ml=Math.max(0,Math.round(num(d.ml)));if(!o||o.src==='diario'||ml>o.ml)out.push({id:'water-'+d.date,type:'water',date:d.date,ml,src:'diario'})}}
+  if(d.type==='water'){const o=items['water-'+d.date],ml=Math.max(0,Math.round(num(d.ml)));if(!o||j.from||o.src==='diario'||ml>o.ml)out.push({id:'water-'+d.date,type:'water',date:d.date,ml,src:'diario'})}}
  for(const date in by){const L=by[date].sort((a,b)=>a.time<b.time?-1:1);out.push({id:'food-'+date,type:'food',date,kcal:Math.round(L.reduce((s,m)=>s+m.raw,0)),n:L.length,list:L.map(m=>({time:m.time,title:m.title,kcal:Math.round(m.raw)})),goal:g?.k?Math.round(num(g.k)+(g.add===true?ex[date]||0:0)):0})}
  if(g?.w>=250&&g.w<=8000)out.push({...conf(),water:Math.round(g.w)});
- return{out:out.filter(x=>!same(x,items[x.id])),days:Object.keys(by).length,meals:Object.values(by).reduce((s,L)=>s+L.length,0)}}
+ const gone=j.from?of('food').filter(f=>f.date>=j.from&&!by[f.date]):[];
+ return{gone,out:out.filter(x=>!same(x,items[x.id])),days:Object.keys(by).length,meals:Object.values(by).reduce((s,L)=>s+L.length,0)}}
+const linked=()=>!!items.diary?.at;
+let dCode='',dStop=null;
+function watchDiary(){const c=items.diary?.code||'';if(!user||!db||c===dCode)return;dStop?.();dStop=null;dCode=c;if(!c)return;
+ dStop=db.collection('diario').doc(c).onSnapshot(s=>{const d=s.data();if(!d?.data||s.metadata.hasPendingWrites)return;
+  try{const r=diaryItems(JSON.parse(d.data));r.gone.forEach(x=>{delete items[x.id];local();col('planner').doc(x.id).delete().catch(fail)});r.out.forEach(x=>put(x,true));if(items.diary&&items.diary.at!==d.at)put({...items.diary,at:d.at},true);later()}catch(e){msg='Recebi dados do Diário do prato que não consegui ler.';render()}},e=>{dCode='';fail(e)})}
+async function pairDiary(){const c=[...crypto.getRandomValues(new Uint8Array(20))].map(b=>b.toString(16).padStart(2,'0')).join('');
+ try{await db.collection('diario').doc(c).set({data:'',at:0});put({id:'diary',type:'link',code:c,at:0});watchDiary()}catch(e){msg=/permission/i.test(e.message)?'Falta colar a regra do Diário no Firebase. Depois disso, toque em Gerar código de novo.':'Não consegui gerar o código: '+e.message;render();scrollTo(0,0)}}
+const diaryCard=()=>{const d=items.diary;return card('Diário do prato',!user?'':d?.at?'Último envio: '+new Date(d.at).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):d?'Aguardando o primeiro envio do app':'Receba refeições e água sozinho',!user?empty('Entre com o Google para ligar o app.'):d?`<label>Código para colar no app, em Ajustes › Planner<input readonly value="${esc(d.code)}"></label><button class="pri" data-a="dcopy">Copiar código</button><button data-a="dpair">Gerar outro código</button>`:'<button class="pri" data-a="dpair">Gerar código</button>')};
 async function importDiary(f){try{const r=diaryItems(JSON.parse(await f.text()));r.out.forEach(x=>put(x,true));render();toast(`Diário do prato: ${pl(r.meals,'refeição','refeições')} em ${pl(r.days,'dia','dias')}. ${r.out.length?'Planner atualizado.':'Já estava tudo em dia.'}`)}
  catch(e){toast('Esse arquivo não é uma cópia do Diário do prato. No app, use Ajustes › Exportar.')}}
 
@@ -145,8 +154,8 @@ function billsCard(){if(!user)return'';const t=today(),L=bills();
  return card('Contas a vencer','Próximos 30 dias, do Minhas finanças',L.map(b=>`<div class="row"><span class="t">${esc(b.name)}<br><span class="mut">${b.date<t?'venceu '+short(b.date):b.date===t?'vence hoje':'vence '+short(b.date)}</span></span><b>${money(b.value)}</b></div>`).join('')+(L.length?`<div class="row"><span class="t">Total</span><b>${money(r2(L.reduce((s,b)=>s+b.value,0)))}</b></div>`:empty('Nenhuma conta pendente.')),'',L.some(b=>b.date<=addDays(t,3))?'warn':'')}
 function agendaCard(d){const wk=view==='semana',D=range(wk?monday(d):d,7),t=today(),by=D.map(x=>[x,cal.filter(e=>e.date===x).sort((a,b)=>a.time.localeCompare(b.time))]).filter(x=>x[1].length);
  return card('Agenda',calToken?`${wk?'Semana':'7 dias'}, ${short(D[0])} a ${short(D[6])}`:'',by.map(([x,L])=>`<div><h3>${x===t?'Hoje':x===addDays(t,1)?'Amanhã':label(x,{weekday:'long'})} <span class="mut">${short(x)}</span></h3>${L.map(e=>`<div class="row" style="min-height:34px"><span class="t"><b>${e.time||'Dia todo'}</b> · ${esc(e.title)}</span></div>`).join('')}</div>`).join('')+(calToken?(by.length?'':empty('Sem compromissos nestes 7 dias.'))+'<button data-a="sync">Atualizar</button>':user?'<button data-a="cal">Conectar Google Agenda</button>':empty('Entre para conectar a Google Agenda.')))}
-function foodCards(d){const c=conf(),M=meals(d);return card('Água',`${nf(water(d)/1000,2)} de ${nf(c.water/1000,2)} L`,`${bar(water(d),c.water)}<div class="two"><button data-a="w-">− 250 ml</button><button class="pri" data-a="w+">+ 250 ml</button></div>`)+foodCard(d)}
-function foodCard(d){const f=food(d),L=f?f.list:meals(d),max=f?.goal||conf().kcal;return card('Calorias',`${nf(kcal(d))} de ${nf(max)} kcal`,`${bar(kcal(d),max)}${L.map(m=>`<div class="row"><span class="t">${m.time?esc(m.time)+' · ':''}${esc(m.title)}</span><span>${nf(m.kcal)} kcal</span>${m.id?`<button class="x" data-del="${m.id}" aria-label="Excluir ${esc(m.title)}">✕</button>`:''}</div>`).join('')}${L.length?'':empty('Nenhuma refeição neste dia.')}<label class="btn">Atualizar pelo Diário do prato<input type="file" data-diary accept=".json,application/json" hidden></label>`)}
+function foodCards(d){const c=conf(),M=meals(d);return card('Água',`${nf(water(d)/1000,2)} de ${nf(c.water/1000,2)} L`,`${bar(water(d),c.water)}${linked()?empty('Vem do Diário do prato.'):'<div class="two"><button data-a="w-">− 250 ml</button><button class="pri" data-a="w+">+ 250 ml</button></div>'}`)+foodCard(d)}
+function foodCard(d){const f=food(d),L=f?f.list:meals(d),max=f?.goal||conf().kcal;return card('Calorias',`${nf(kcal(d))} de ${nf(max)} kcal`,`${bar(kcal(d),max)}${L.map(m=>`<div class="row"><span class="t">${m.time?esc(m.time)+' · ':''}${esc(m.title)}</span><span>${nf(m.kcal)} kcal</span>${m.id?`<button class="x" data-del="${m.id}" aria-label="Excluir ${esc(m.title)}">✕</button>`:''}</div>`).join('')}${L.length?'':empty('Nenhuma refeição neste dia.')}${linked()?'':'<label class="btn">Atualizar pelo Diário do prato<input type="file" data-diary accept=".json,application/json" hidden></label>'}`)}
 
 /* ---------- início ---------- */
 function numbers(){const y=today().slice(0,4),T=of('task').filter(x=>x.done&&doneDate(x).startsWith(y)).length,H=of('habit').reduce((s,h)=>s+Object.entries(h.days||{}).filter(([d,v])=>v&&d.startsWith(y)).length,0),W=of('water').filter(x=>x.date.startsWith(y)).reduce((s,x)=>s+x.ml,0)/1000,M=of('food').filter(x=>x.date.startsWith(y)).reduce((s,x)=>s+x.n,0)+of('meal').filter(x=>x.date.startsWith(y)&&!food(x.date)).length,S=steps().filter(s=>s.done&&(s.doneAt||'').startsWith(y)).length,A=areasIn(range(monday(today()),7)).size;
@@ -197,7 +206,7 @@ function weekView(){const wk=wmode==='semana',a=monday(sel),b=addDays(a,6),EX=['
 
 /* ---------- metas e tudo ---------- */
 function goalsView(){return`<div class="cols">${of('goal').map(g=>{const S=g.steps||[],n=S.filter(s=>s.done).length;return`<div>${card(esc(g.title),`${n} de ${pl(S.length,'passo','passos')}`,`${tag(g.area)}${bar(n,S.length)}${S.map(s=>`<div class="row"><input type="checkbox" data-step="${s.id}" data-g="${g.id}" ${s.done?'checked':''} aria-label="${esc(s.t)}"><span class="t ${s.done?'done':''}">${esc(s.t)}</span><button class="x" data-sg="rm" data-g="${g.id}" data-s="${s.id}" aria-label="Excluir passo">✕</button></div>`).join('')}<form class="add" data-f="step" data-g="${g.id}"><input name="t" placeholder="Próximo passo" aria-label="Próximo passo" required><button class="pri" aria-label="Adicionar passo">+</button></form>`,`<button class="x" data-del="${g.id}" aria-label="Excluir meta">✕</button>`)}</div>`}).join('')}<div>${card('Nova meta','',`<form data-f="goal" style="display:grid;gap:12px"><label>O que você quer alcançar?<input name="t" required></label>${areaSel('')}<label>Primeiro passo<input name="s"></label><button class="pri">Criar meta</button></form>`)}</div></div>`}
-function allView(){const c=conf();return`<div class="cols"><div>${card('Atalhos','',`<button data-a="letter">Carta da semana</button><button data-a="year">Ano mês a mês</button><button data-a="late">Trazer tarefas atrasadas para hoje</button>`)}${card('Conta','',user?`<p>${esc(user.email||'Conectado')}</p>${calToken?'<button data-a="sync">Atualizar Google Agenda</button>':'<button data-a="cal">Conectar Google Agenda</button>'}<button data-a="out">Sair</button>`:'<button class="pri" data-a="in">Entrar com Google</button>')}</div><div>${card('Ajustes','',`<form data-f="config" style="display:grid;gap:12px"><label>Como quer ser chamado<input name="name" maxlength="30" value="${esc(myName())}"></label><div class="two"><label>Água por dia (ml)<input name="w" type="number" min="250" max="8000" value="${c.water}" required></label><label>Calorias (se não houver meta no Diário)<input name="k" type="number" min="800" max="8000" value="${c.kcal}" required></label></div><h3>Nomes das áreas</h3><div class="two">${AREAS.map(([k,n])=>`<label>${n}<input name="a_${k}" maxlength="18" value="${esc(areaName(k))}"></label>`).join('')}</div><button class="pri">Salvar</button></form>`)}</div></div>`}
+function allView(){const c=conf();return`<div class="cols"><div>${card('Atalhos','',`<button data-a="letter">Carta da semana</button><button data-a="year">Ano mês a mês</button><button data-a="late">Trazer tarefas atrasadas para hoje</button>`)}${diaryCard()}${card('Conta','',user?`<p>${esc(user.email||'Conectado')}</p>${calToken?'<button data-a="sync">Atualizar Google Agenda</button>':'<button data-a="cal">Conectar Google Agenda</button>'}<button data-a="out">Sair</button>`:'<button class="pri" data-a="in">Entrar com Google</button>')}</div><div>${card('Ajustes','',`<form data-f="config" style="display:grid;gap:12px"><label>Como quer ser chamado<input name="name" maxlength="30" value="${esc(myName())}"></label><div class="two"><label>Água por dia (ml)<input name="w" type="number" min="250" max="8000" value="${c.water}" required></label><label>Calorias (se não houver meta no Diário)<input name="k" type="number" min="800" max="8000" value="${c.kcal}" required></label></div><h3>Nomes das áreas</h3><div class="two">${AREAS.map(([k,n])=>`<label>${n}<input name="a_${k}" maxlength="18" value="${esc(areaName(k))}"></label>`).join('')}</div><button class="pri">Salvar</button></form>`)}</div></div>`}
 
 /* ---------- desenho ---------- */
 const myName=()=>conf().name||(user?.displayName||'').split(' ')[0]||'';
@@ -221,7 +230,7 @@ const setStep=(gid,sid,done)=>{const g=items[gid];if(!g)return;put({...g,steps:(
 function setDone(id,done){const x=items[id];put({...x,done,doneAt:done?today():''});if(x.stepId)setStep(x.goalId,x.stepId,done)}
 const newHabit=(t,g,area)=>({id:uid(),type:'habit',title:t,goal:g,days:{},area:area||''});
 function organize(text){const r=parseNote(text);const say=(x,t)=>{put(x);toast(t,()=>{del(x.id);$('#toast').hidden=true})};
- if(r.type==='water'){const d=view==='hoje'?sel:today(),o=water(d),x={id:'water-'+d,type:'water',date:d,ml:o+r.ml};put(x);return toast(`Água: + ${nf(r.ml)} ml`,()=>put({...x,ml:o}))}
+ if(r.type==='water'){if(linked())return toast('A água vem do Diário do prato. Marque por lá.');const d=view==='hoje'?sel:today(),o=water(d),x={id:'water-'+d,type:'water',date:d,ml:o+r.ml};put(x);return toast(`Água: + ${nf(r.ml)} ml`,()=>put({...x,ml:o}))}
  if(!r.title)return toast('Escreva também o que é para fazer.');
  if(r.type==='meal')return toast('As refeições vêm do Diário do prato.');
  if(r.type==='habit')return say(newHabit(r.title,r.goal,r.area),`Hábito: ${r.title}, ${r.goal}x por semana`);
@@ -255,7 +264,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,[role=but
   case'late':{const L=of('task').filter(x=>!x.done&&x.date<today());L.forEach(x=>put({...x,date:today()},true));render();toast(L.length?pl(L.length,'tarefa veio','tarefas vieram')+' para hoje.':'Nenhuma tarefa atrasada.',L.length?()=>{L.forEach(x=>put(x,true));render()}:null);break}
   case'in':firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(x=>{msg='Não foi possível entrar: '+x.message;render()});break;
   case'out':calToken=null;ses('');cal=[];firebase.auth().signOut();break;
-  case'cal':connectCal();break;case'sync':syncCal()}});
+  case'cal':connectCal();break;case'dpair':pairDiary();break;case'dcopy':navigator.clipboard.writeText(items.diary.code).then(()=>toast('Código copiado.')).catch(()=>toast('Não consegui copiar. Selecione o código e copie.'));break;case'sync':syncCal()}});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[role=button]')){e.preventDefault();e.target.click()}});
 document.addEventListener('input',e=>{if('energy'in e.target.dataset){const v=e.target.value;e.target.style.setProperty('--v',v+'%');$('#ev').textContent=v+'%';$('#et').textContent=eText(+v)}});
 document.addEventListener('change',e=>{const d=e.target.dataset,on=e.target.checked;
@@ -283,12 +292,12 @@ let lastDay=today(),lastSync=0;const auto=()=>{if(calToken&&!document.hidden&&Da
 
 let stop=[];
 if(window.firebase&&window.FIREBASE_CONFIG){firebase.initializeApp(window.FIREBASE_CONFIG);db=firebase.firestore();db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
- firebase.auth().onAuthStateChanged(u=>{stop.forEach(f=>f());stop=[];user=u;finOk={};
+ firebase.auth().onAuthStateChanged(u=>{stop.forEach(f=>f());stop=[];dStop?.();dStop=null;dCode='';user=u;finOk={};
   if(u){/* o que foi anotado antes de entrar sobe para a conta */
    let mine=store(OWN)===''?{...items}:null;
    stop.push(col('planner').onSnapshot(s=>{items={};s.forEach(d=>items[d.id]=d.data());
     if(mine&&!s.metadata.fromCache){const m=mine;mine=null;for(const id in m)if(!items[id])put(m[id],true)}
-    if(mine)items={...mine,...items};else store(OWN,u.uid);local();later()},fail));
+    if(mine)items={...mine,...items};else store(OWN,u.uid);local();watchDiary();later()},fail));
    for(const c of['tx','cards'])stop.push(col(c).onSnapshot(s=>{fin[c]=s.docs.map(d=>d.data());if(!s.metadata.fromCache)finOk[c]=true;later();if(!calToken&&ses()&&finOk.tx&&finOk.cards){calToken=ses();syncCal()}},fail))}
   else{calToken=null;fin={tx:[],cards:[]};if(store(OWN)){items={};local();try{localStorage.removeItem(OWN)}catch(e){}}}
   render()})}
