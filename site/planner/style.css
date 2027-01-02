@@ -61,3 +61,4 @@ dialog{border:1px solid var(--line);border-radius:22px;background:var(--card);co
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{font-weight:400;color:var(--mut)}
 @media(min-width:900px){nav{top:0;right:auto;width:96px;border-top:0;border-right:1px solid var(--line);grid-template-columns:1fr;align-content:center;gap:10px}main{padding:28px 28px 40px 124px;max-width:1400px}#toast{bottom:24px}.top{display:flex;align-items:center;gap:16px}.top .ttl{flex:1}}
 .btn{display:grid;place-items:center;min-height:44px;border:1px solid var(--line);border-radius:14px;background:var(--in);color:var(--ink);text-decoration:none}
+label.btn{cursor:pointer;font-size:16px;color:var(--ink)}label.btn>input{display:none}
